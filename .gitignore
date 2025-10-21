@@ -1,0 +1,21 @@
+# Cấu hình IDE và Hệ điều hành
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Java / Spring Boot (BE)
+/backend-spring/target/
+*.log
+!**/src/main/resources/*.properties
+!**/src/main/resources/*.yml
+
+# Node / React (FE)
+/frontend-react/node_modules
+/frontend-react/build
+/frontend-react/dist
+
+# Python / AI Module
+/ai-module/__pycache__/
+/ai-module/venv
+/ai-module/temp_images
