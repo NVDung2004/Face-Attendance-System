@@ -1,0 +1,27 @@
+
+1.SecurityContextHolder
+  +Là nơi Spring Security lưu trữ thông tin xác thực (authentication) của request hiện tại.
+  +Mỗi request HTTP sẽ có một SecurityContext riêng.
+  +Khi người dùng login hoặc gửi JWT hợp lệ, Spring sẽ set Authentication vào đây.
+
+-Authentication là interface trong Spring Security, chứa thông tin cơ bản về user:
++getPrincipal() → user chi tiết (UserDetails)
++getAuthorities() → quyền/role của user
++getName() → tên định danh user (trong trường hợp này là email, do CustomUserDetailsImpl trả về user.getEmail() trong getUsername())
++isAuthenticated() → đã xác thực hay chưa
++Authentication là object lưu thông tin user hiện tại và quyền của họ trong request. Spring Security dùng nó để xác thực,
+ủy quyền và controller/service có thể lấy ra ai đang gọi API.
+
+2.
+public ResponseEntity<T>
+Mục đích: Trả về dữ liệu + HTTP status + header cho client.
+Ưu điểm: Có thể kiểm soát rõ ràng HTTP code (200, 400, 404…) và header kèm dữ liệu.
+Cấu trúc:
+body: OtRequestResponseDTO (dữ liệu thực tế).
+status: HTTP status code.
+headers: (tuỳ chọn) HTTP headers.
+vi du:
+return ResponseEntity
+            .status(HttpStatus.CREATED)   // Trả về 201 CREATED
+            .body(response);              // Kèm dữ liệu DTO
+
