@@ -26,6 +26,7 @@ import org.example.faceattendancesystem.repository.UsersRepository;
 import org.example.faceattendancesystem.entity.Users;
 import org.example.faceattendancesystem.mapper.UserMapper;
 
+import java.time.LocalDateTime;
 
 
 @Slf4j
@@ -44,10 +45,10 @@ public class UserServiceImpl implements UserService {
     private JwtTokenProvider jwtTokenProvider;
     @Autowired
     private AuthenticationManager authenticationManager;
+
     @Override // khi implenments từ file service phải overide method do method đang là abstract
-    public LoginResponeDTO login(LoginRequestDTO request)
-    {
-            //tạo object Spring dùng tạm để giữ thông tin đăng nhập.
+    public LoginResponeDTO login(LoginRequestDTO request) {
+        //tạo object Spring dùng tạm để giữ thông tin đăng nhập.
         var authToken = new UsernamePasswordAuthenticationToken(
                 request.getLoginId(), // username (email / sdt / mã nhân viên)
                 request.getPassword() //  password
@@ -57,14 +58,14 @@ public class UserServiceImpl implements UserService {
         CustomUserDetailsImpl details = (CustomUserDetailsImpl) authentication.getPrincipal();//ép chuôi bên vế phải thành dạng objects CustomUserDetailsImpl
         //->CustomUserDetailsImpl details=CustomUserDetailsImpl Usersdetail;
         Users user = details.getUser();
-        String token = jwtTokenProvider.generateToken( user);
-        LoginResponeDTO response = UserMapper.toLoginResponseDTO(user,token);// gắn những giá trị từ entity(table) qua cho responseDTO của mapper nhằm khai báo những filed cần thiết trả vêf repsonse
+        String token = jwtTokenProvider.generateToken(user);
+        LoginResponeDTO response = UserMapper.toLoginResponseDTO(user, token);// gắn những giá trị từ entity(table) qua cho responseDTO của mapper nhằm khai báo những filed cần thiết trả vêf repsonse
         return response;
     }
 
     @Override
-    public RegisterResponeDTO register(RegisterRequestDTO request){
-        if(usersRepository.findByEmail(request.getEmail()).isPresent()) {
+    public RegisterResponeDTO register(RegisterRequestDTO request) {
+        if (usersRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new RuntimeException("Email đã tồn tại trong công ty");
         }
         if (usersRepository.existsByPhoneNumber(request.getPhoneNumber())) {
@@ -72,14 +73,14 @@ public class UserServiceImpl implements UserService {
         }
 
         Positions position = positionRepository.findByName(request.getPositionName())
-                .orElseThrow(() -> new RuntimeException("Position không tồn tại"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND, "Position không tồn tại"));
         Department department = departmentRepository.findByName(request.getDepartmentName())
-                .orElseThrow(() -> new RuntimeException("Department not found"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND, "Department không tồn tại"));
 
 
         //Tạo entity user mới
         Users user = new Users();
-        String encoded =passwordEncoder.encode((request.getPassword()));//mã hoá password
+        String encoded = passwordEncoder.encode((request.getPassword()));//mã hoá password
         user.setPassword(encoded);
 
 
@@ -99,4 +100,83 @@ public class UserServiceImpl implements UserService {
 
     }
 
+    @Override
+    public boolean resetPassword(String employeeCode, String newPassword) {
+        try {
+            log.info("Resetting password for employee: {}", employeeCode);
+
+            // Find user by employee code
+            Users user = usersRepository.findByEmployeeCode(employeeCode)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
+                            "Employee not found: " + employeeCode));
+
+            // Validate new password
+            if (newPassword == null || newPassword.length() < 6) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT,
+                        "Password must be at least 6 characters");
+            }
+
+            // Hash new password
+            String hashedPassword = passwordEncoder.encode(newPassword);
+            user.setPassword(hashedPassword);
+            user.setUpdatedAt(LocalDateTime.now());
+
+            usersRepository.save(user);
+
+            log.info("✓ Password reset successful for employee: {}", employeeCode);
+            return true;
+
+        } catch (BusinessException e) {
+            log.error("Business error during password reset: {}", e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            log.error("Error resetting password for {}: {}", employeeCode, e.getMessage());
+            throw new BusinessException(ErrorCode.WRONG_PASSWORD, "Failed to reset password");
+        }
+    }
+
+    @Override
+    public boolean changePassword(String employeeCode, String oldPassword, String newPassword) {
+        try {
+            log.info("Changing password for employee: {}", employeeCode);
+
+            // Find user
+            Users user = usersRepository.findByEmployeeCode(employeeCode)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
+                            "Employee not found: " + employeeCode));
+
+            // Verify old password
+            if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "Current password is incorrect");
+            }
+
+            // Validate new password
+            if (newPassword == null || newPassword.length() < 6) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT,
+                        "New password must be at least 6 characters");
+            }
+
+            if (oldPassword.equals(newPassword)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT,
+                        "New password must be different from current password");
+            }
+
+            // Hash and save new password
+            String hashedPassword = passwordEncoder.encode(newPassword);
+            user.setPassword(hashedPassword);
+            user.setUpdatedAt(LocalDateTime.now());
+
+            usersRepository.save(user);
+
+            log.info("✓ Password changed successfully for employee: {}", employeeCode);
+            return true;
+
+        } catch (BusinessException e) {
+            log.error("Business error during password change: {}", e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            log.error("Error changing password for {}: {}", employeeCode, e.getMessage());
+            throw new BusinessException(ErrorCode.WRONG_PASSWORD, "Failed to change password");
+        }
+    }
 }

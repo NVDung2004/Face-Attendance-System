@@ -14,4 +14,6 @@ public class FaceRegisterRequestDTO {
     @NotBlank(message = "Dữ liệu khuôn mặt không được để trống")
     private String faceVectorBase64;
 
+
+
 }

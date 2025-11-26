@@ -31,6 +31,8 @@ public class FaceVector {
      * - byte[] lưu nhị phân -> tiết kiệm bộ nhớ, query nhanh hơn
      * - Khi load lại -> deserialize byte[] -> float[128] để so sánh
      */
+    @Lob
+    @Column(columnDefinition = "BLOB")
     private byte[] facevector;
 
     /** 3. Nhóm thời gian */

@@ -1,25 +1,40 @@
 package org.example.faceattendancesystem.dto;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class AttendanceResponseDTO {
 
     private String employeeCode;
-
     private String fullName;
 
-    private LocalDateTime checkInTime; // Thời gian Check-in của ngày
+    private LocalDateTime checkInTime;      // Thời gian Check-in
+    private LocalDateTime checkOutTime;     // Thời gian Check-out
+    private String message;                 // Thông báo: "Check-in thành công"
+    private String attendanceStatus;        // Trạng thái: ON_TIME, LATE, EARLY_LEAVE, FULL_TIME
 
-    private LocalDateTime checkOutTime; // Thời gian Check-out của ngày
 
-    private String message; // Thông báo trạng thái: "Check-in thành công", "Check-out thành công"
+    private Integer otMinutes;              // Số phút OT
+    private LocalDate workDate;             // Ngày làm việc
+    private Double totalWorkingHours;       // Tổng giờ làm việc
 
-    private String attendanceStatus; // Trạng thái: "ON_TIME", "LATE", "EARLY_LEAVE"
+    private LocalDateTime createdAt;        // Thời gian tạo record
+    private LocalDateTime updatedAt;        // Thời gian cập nhật
 
-    private Double totalWorkingHours; // Tổng giờ làm việc (nếu đã Check-out)
 
+    private Double similarity;              // Độ tương đồng khuôn mặt (%)
+    private String statusDescription;       // Mô tả chi tiết status
+
+
+    private String department;
+    private String position;
 }
+

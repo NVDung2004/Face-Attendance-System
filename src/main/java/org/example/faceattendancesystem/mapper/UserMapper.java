@@ -19,6 +19,18 @@ public class UserMapper {
         dto.setFullName(user.getFullName());
         dto.setEmployeeCode(user.getEmployeeCode());
         dto.setToken(token);
+        if (user.getPosition() != null) {
+            dto.setPosition(user.getPosition().getName());
+
+            if (user.getPosition().getDepartment() != null) {
+                dto.setDepartment(user.getPosition().getDepartment().getName());
+            } else {
+                dto.setDepartment("Unknown Department");
+            }
+        } else {
+            dto.setPosition("Employee");
+            dto.setDepartment("Unknown Department");
+        }
         return dto;
 
     }

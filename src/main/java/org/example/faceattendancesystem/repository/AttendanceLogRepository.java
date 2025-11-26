@@ -20,4 +20,8 @@ public interface AttendanceLogRepository extends JpaRepository<AttendanceLog, Lo
 
     // Tìm bản ghi mới nhất (thường dùng cho các báo cáo nhanh)
     Optional<AttendanceLog> findTopByUserOrderByWorkDateDesc(Users user);
+    List<AttendanceLog> findByWorkDate(LocalDate workDate);
+    List<AttendanceLog> findByUserAndWorkDate(Users user, LocalDate workDate);
+    List<AttendanceLog> findAllByUserAndWorkDate(Users user, LocalDate workDate);
+
 }

@@ -39,4 +39,5 @@ public interface UsersRepository extends JpaRepository<Users, String> {
     // ở đây là biến tham chiếu user sẽ được gán giá trị objects Optional.of(User) nếu email hợp lệ nếu ko hợp lệ thì Optinal sẽ giúp ta trả về không có giá trị để tránh tường họp nullofpointer
     Optional<Users> findByEmail(String email);
     boolean existsByPhoneNumber(String phoneNumber);
+    Optional<Users> findByEmployeeCode(String employeeCode);
 }

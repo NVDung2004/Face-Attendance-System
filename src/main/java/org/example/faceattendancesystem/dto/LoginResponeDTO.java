@@ -12,4 +12,6 @@ public class LoginResponeDTO {
     private String employeeCode;
     private String token;
     private String refreshToken;
+    private String department;
+    private String position;
 }

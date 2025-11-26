@@ -1,5 +1,6 @@
 package org.example.faceattendancesystem.service;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.faceattendancesystem.dto.AttendanceRequestDTO;
@@ -21,4 +22,6 @@ public interface AttendanceService {
 
     //Lấy lịch sử chấm công của một nhân viên.
     List<AttendanceLog> getAttendanceLogsByEmployeeCode(String employeeCode);
+    boolean setGlobalShiftTime(String startTime, String endTime);
+    Map<String, String> getCurrentShiftTime();
 }

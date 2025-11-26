@@ -1,5 +1,5 @@
 package org.example.faceattendancesystem.entity;
-
+import org.example.faceattendancesystem.enums.AttendanceStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -44,10 +44,12 @@ public class AttendanceLog {
 
     @Column(name = "work_date")
     private LocalDate workDate;
-
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
     /** 3.Nhóm về tình trạng*/
+    @Enumerated(EnumType.STRING)
     @Column(name = "attendance_status", nullable = false)
-    private String attendanceStatus;
+    private AttendanceStatus attendanceStatus;
 
 
 

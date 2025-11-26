@@ -16,7 +16,11 @@ import org.example.faceattendancesystem.service.RefreshTokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
 /**
  @RestController là sự kết hợp của hai annotation:
  @Controller: Đánh dấu class là một Controller.
@@ -83,4 +87,33 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/change-password")
+    public ResponseEntity<Map<String, Object>> changePassword(
+            @RequestBody Map<String, String> request,
+            Authentication auth) {
+        try {
+            String employeeCode = request.get("employeeCode");
+            String oldPassword = request.get("oldPassword");
+            String newPassword = request.get("newPassword");
+
+            // If employee, only allow changing own password
+            if (auth.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().equals("ROLE_EMPLOYEE"))) {
+                // TODO: Get employee code from token
+            }
+
+            userService.changePassword(employeeCode, oldPassword, newPassword);
+
+            return ResponseEntity.ok(Map.of(
+                    "message", "Password changed successfully",
+                    "employeeCode", employeeCode
+            ));
+
+        } catch (BusinessException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }
+

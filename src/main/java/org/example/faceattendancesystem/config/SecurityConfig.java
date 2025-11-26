@@ -27,44 +27,61 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable())//Tắt CSRF để tránh lỗi 403 không cần thiết.
+                .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                //Server không lưu session người dùng,mỗi request phải gửi token (JWT) để xác thực lạ
-                // SecurityConfig.java (Chỉ khối authorizeHttpRequests)
-
                 .authorizeHttpRequests(auth -> auth
 
-                        //PermitAll() là cho phép chạy thẳnt xuống controller không cần phải qua bước xác thực token
-                        // 1. API PUBLIC
+                        // ============ PUBLIC API ============
+                        .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/auth/login").permitAll()
                         .requestMatchers("/api/user/auth/login").permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/user/auth/refresh-token").permitAll()
-                        .requestMatchers("/api/admin/auth/refresh-token").permitAll()
-                                .requestMatchers("/api/admin/auth/logout").permitAll()
-                                .requestMatchers("/api/user/auth/logout").permitAll()
+                        .requestMatchers("/api/attendance/process").permitAll()
+                                .requestMatchers("/api/attendance/shift-time").permitAll()
+                        // ============ EMPLOYEE API ============
+                        .requestMatchers("/api/user/**").hasRole("EMPLOYEE")
+                        .requestMatchers("/api/user/ot-requests").hasRole("EMPLOYEE")
+                        .requestMatchers("/api/user/auth/change-password").hasRole("EMPLOYEE")
+                        // ✅ THÊM: Leave request (EMPLOYEE)
+                        .requestMatchers(HttpMethod.POST, "/api/leave/request").hasRole("EMPLOYEE")
+                        .requestMatchers(HttpMethod.GET, "/api/leave/my-leaves").hasRole("EMPLOYEE")
 
-                                //API cho admin
+                        // ============ ADMIN API ============
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/departments/**").hasRole("ADMIN")
-                        .requestMatchers(("/api/admin/positions/**")).hasRole("ADMIN")
-                        .requestMatchers(("/api/attendance/admin/register-face")).hasRole("ADMIN")
-                                .requestMatchers("/api/admin/ot-requests").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/positions/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/auth/change-password").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/auth/reset-password").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/attendance/admin/shift-time").hasRole("ADMIN")
+                                // Attendance Admin"EMPLOYEE", "ADMIN
+                        .requestMatchers("/api/attendance/admin/register-face").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/reset").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/set-shift-time").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/set-time-bulk").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/set-time").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/reset-employee").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/logs").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/logs/**").hasRole("ADMIN")
 
-                                //API cho Employee
-                        .requestMatchers("/api/user/**").hasRole("EMPLOYEE")
-                                .requestMatchers("/api/user/ot-requests").hasRole("EMPLOYEE")
-                        //API cho cả 2 role
+                        // ✅ THÊM: Leave admin
+                        .requestMatchers("/api/leave/pending").hasRole("ADMIN")
+                        .requestMatchers("/api/leave/approve/**").hasRole("ADMIN")
+                        .requestMatchers("/api/leave/reject/**").hasRole("ADMIN")
+                        .requestMatchers("/api/leave/employee/**").hasRole("ADMIN")
+                        .requestMatchers("/api/leave/by-date/**").hasRole("ADMIN")
+
+                        // OT Admin
+                        .requestMatchers("/api/admin/ot-requests").hasRole("ADMIN")
+
+                        // ============ BOTH ROLES ============
                         .requestMatchers(HttpMethod.GET, "/api/departments/**").hasAnyRole("EMPLOYEE", "ADMIN")
-//                        .requestMatchers(HttpMethod.POST,"").hasAnyRole("USER", "ADMIN")
-                        // Mọi request còn lại (không nằm trong các quy tắc trên) phải được xác thực
+                .requestMatchers(HttpMethod.GET, "/api/departments/**").hasAnyRole("EMPLOYEE", "ADMIN")
+
+                // ============ ALL OTHER REQUESTS ============
                         .anyRequest().authenticated()
                 );
 
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
-        /**Đoạn này nó sẽ chạy trước, trước khii request được xuống controllers, mục đích check xem token được
-         *gán ở header có hợp lệ hay không, nếu hợp lệ sẽ cho phép chạy xuống controller
-                */
+
         return http.build();
     }
 
