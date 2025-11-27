@@ -1,5 +1,6 @@
 package org.example.faceattendancesystem.service.impl;
 
+import jakarta.transaction.Transactional;
 import org.example.faceattendancesystem.dto.AttendanceRequestDTO;
 import org.example.faceattendancesystem.dto.AttendanceResponseDTO;
 import org.example.faceattendancesystem.entity.AttendanceLog;
@@ -442,7 +443,50 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "Failed to get shift time");
         }
     }
+    @Override
+    @Transactional
+    public void markAsLeave(String employeeCode, LocalDate leaveDate) {
+        logger.info("markAsLeave called for employee: {} on date: {}", employeeCode, leaveDate);
 
+        Users user = usersRepository.findByEmployeeCode(employeeCode)
+                .orElse(usersRepository.findByLoginId(employeeCode)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
+                                "Không tìm thấy nhân viên: " + employeeCode)));
+
+        // Kiểm tra đã có log hôm đó chưa
+        Optional<AttendanceLog> existingLog = attendanceLogRepository
+                .findByUserAndWorkDate(user, leaveDate)
+                .stream()
+                .findFirst();
+
+        if (existingLog.isPresent()) {
+            AttendanceLog log = existingLog.get();
+            if (log.getAttendanceStatus() == AttendanceStatus.LEAVE) {
+                logger.info("Đã được đánh dấu nghỉ phép trước đó. Bỏ qua.");
+                return;
+            }
+
+            // Nếu đã có log (ví dụ: đã check-in rồi mới được duyệt nghỉ)
+            log.setAttendanceStatus(AttendanceStatus.LEAVE);
+            log.setCheckInTime(null);
+            log.setCheckOutTime(null);
+            log.setUpdatedAt(LocalDateTime.now());
+            attendanceLogRepository.save(log);
+
+            logger.info("Cập nhật log hiện có → trạng thái: LEAVE cho {}", employeeCode);
+        } else {
+            // Tạo mới log với trạng thái LEAVE
+            AttendanceLog leaveLog = new AttendanceLog();
+            leaveLog.setUser(user);
+            leaveLog.setWorkDate(leaveDate);
+            leaveLog.setAttendanceStatus(AttendanceStatus.LEAVE);
+            leaveLog.setCreatedAt(LocalDateTime.now());
+            leaveLog.setUpdatedAt(LocalDateTime.now());
+
+            attendanceLogRepository.save(leaveLog);
+            logger.info("Tạo mới log nghỉ phép cho {} ngày {}", employeeCode, leaveDate);
+        }
+    }
     /**
      * Get shift times from database
      */

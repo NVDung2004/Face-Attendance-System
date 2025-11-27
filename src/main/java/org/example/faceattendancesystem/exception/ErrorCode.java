@@ -65,8 +65,12 @@ public enum ErrorCode {
     REFRESH_TOKEN_EXPIRED(1102, "Refresh token expired", HttpStatus.UNAUTHORIZED),
     REFRESH_TOKEN_REVOKED(1103, "Refresh token has been revoked", HttpStatus.UNAUTHORIZED),
     REFRESH_TOKEN_INVALID(1104, "Refresh token is invalid", HttpStatus.UNAUTHORIZED),
-    SAME_PASSWORD(1010, "New password must be different from current password", HttpStatus.BAD_REQUEST);
-
+    SAME_PASSWORD(1010, "New password must be different from current password", HttpStatus.BAD_REQUEST),
+    LEAVE_REQUEST_NOT_FOUND(1201, "Leave request not found", HttpStatus.NOT_FOUND),
+    LEAVE_REQUEST_ALREADY_PROCESSED(1202, "Leave request has already been processed", HttpStatus.BAD_REQUEST),
+    LEAVE_REQUEST_CONFLICT(1203, "You already have a leave request for this date", HttpStatus.CONFLICT),
+    LEAVE_REQUEST_PAST_DATE(1204, "Cannot request leave for past date", HttpStatus.BAD_REQUEST),
+    LEAVE_REQUEST_INVALID_TYPE(1205, "Invalid leave type", HttpStatus.BAD_REQUEST);
 
 
     ErrorCode(int code, String message, HttpStatusCode statusCode) {

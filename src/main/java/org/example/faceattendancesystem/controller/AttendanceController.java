@@ -119,6 +119,7 @@ public class AttendanceController {
     @PostMapping("/admin/set-time")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> setAttendanceTime(@RequestBody SetAttendanceTimeDTO request) {
+        logger.info("✅ setAttendanceTime called with payload: {}", request);
         try {
             if (request.getEmployeeCode() == null || request.getEmployeeCode().isEmpty()) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "Employee code required");
@@ -302,6 +303,7 @@ public class AttendanceController {
     @PostMapping("/admin/reset-employee")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, String>> resetSingleEmployee(@RequestBody Map<String, String> request) {
+        logger.info("✅ resetSingleEmployee called with payload: {}", request);
         try {
             String employeeCode = request.get("employeeCode");
 

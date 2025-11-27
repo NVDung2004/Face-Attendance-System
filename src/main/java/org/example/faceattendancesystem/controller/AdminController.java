@@ -14,14 +14,11 @@ import org.example.faceattendancesystem.service.RefreshTokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/auth")
@@ -37,7 +34,6 @@ public class AdminController {
     private UsersRepository usersRepository;
 
     @PostMapping("/login")
-    @PreAuthorize("hasRole('ADMIN')")
     public LoginResponeDTO login(@Valid @RequestBody LoginRequestDTO request) {
         LoginResponeDTO response = userService.login(request);
         // Tạo refresh token cho admin
@@ -88,57 +84,5 @@ public class AdminController {
         LoginResponeDTO response = UserMapper.toLoginResponseDTO(user, newAccessToken);
         response.setRefreshToken(newRefreshToken.getToken());
         return ResponseEntity.ok(response);
-    }
-    @PostMapping("/reset-password")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> resetPassword(@RequestBody Map<String, String> request) {
-        try {
-            String employeeCode = request.get("employeeCode");
-            String newPassword = request.get("newPassword");
-
-            if (employeeCode == null || newPassword == null) {
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "Employee code and new password are required"));
-            }
-
-            userService.resetPassword(employeeCode, newPassword);
-
-            return ResponseEntity.ok(Map.of(
-                    "message", "Password reset successfully",
-                    "employeeCode", employeeCode
-            ));
-
-        } catch (BusinessException e) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", e.getMessage()));
-        }
-    }
-    @PostMapping("/change-password")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> changePassword(
-            @RequestBody Map<String, String> request,
-            Authentication auth) {
-        try {
-            String employeeCode = request.get("employeeCode");
-            String oldPassword = request.get("oldPassword");
-            String newPassword = request.get("newPassword");
-
-            // If employee, only allow changing own password
-            if (auth.getAuthorities().stream()
-                    .anyMatch(a -> a.getAuthority().equals("ROLE_EMPLOYEE"))) {
-                // TODO: Get employee code from token
-            }
-
-            userService.changePassword(employeeCode, oldPassword, newPassword);
-
-            return ResponseEntity.ok(Map.of(
-                    "message", "Password changed successfully",
-                    "employeeCode", employeeCode
-            ));
-
-        } catch (BusinessException e) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", e.getMessage()));
-        }
     }
 }

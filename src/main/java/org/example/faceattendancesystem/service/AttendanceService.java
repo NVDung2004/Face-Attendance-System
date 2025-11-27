@@ -1,4 +1,5 @@
 package org.example.faceattendancesystem.service;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,4 +25,5 @@ public interface AttendanceService {
     List<AttendanceLog> getAttendanceLogsByEmployeeCode(String employeeCode);
     boolean setGlobalShiftTime(String startTime, String endTime);
     Map<String, String> getCurrentShiftTime();
+    void markAsLeave(String employeeCode, LocalDate leaveDate);
 }

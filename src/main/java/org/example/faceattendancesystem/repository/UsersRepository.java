@@ -40,4 +40,7 @@ public interface UsersRepository extends JpaRepository<Users, String> {
     Optional<Users> findByEmail(String email);
     boolean existsByPhoneNumber(String phoneNumber);
     Optional<Users> findByEmployeeCode(String employeeCode);
+
+
+    boolean existsByEmployeeCode(String employeeCode);
 }
