@@ -10,17 +10,17 @@ public class OtRequestResponseDTO {
 
     private Long otRequestId;
 
-    private LocalDateTime requestDate;
+    private LocalDateTime requestDate;      // Ngày OT
+    private Float requestHours;             // Số giờ
+    private String reason;                  // Lý do
 
-    private Float requestHours;
+    private String status;                  // PENDING / APPROVED / REJECTED
 
-    private String status; // PENDING, APPROVED, REJECTED
+    private String requesterFullName;       // Người gửi: Nguyễn Việt Dũng
+    private String requesterEmployeeCode;   // EMP176289...
 
-    // Thông tin người yêu cầu
-    private String requesterEmployeeCode;
-    private String requesterFullName;
-    private String reason;
-    // Thông tin người phê duyệt
-    private String approverFullName;
-    private LocalDateTime approvedAt; // Thời gian phê duyệt
+    private String adminNote;               // Ghi chú của Admin (nếu có)
+
+    private LocalDateTime processedAt;      // Thời gian duyệt/từ chối
+    private String processedByFullName;     // Ai duyệt: System Administrator
 }

@@ -35,22 +35,20 @@ public class UserOtController {
     // --- 1. TẠO YÊU CẦU OT ---
     // POST /api/user/ot-requests
     @PostMapping
-    public ResponseEntity<OtRequestResponseDTO> createOtRequest(@Valid @RequestBody OtRequestCreateDTO request) {
+    public ResponseEntity<OtRequestResponseDTO> createOtRequest(
+            @Valid @RequestBody OtRequestCreateDTO request) {
+
         String requesterLoginId = getRequesterLoginId();
 
-        // 1. LOG ĐẦU VÀO (INPUT)
-        log.info("--- START OT REQUEST ---");
-        log.debug("Requester Login ID (from JWT): {}", requesterLoginId);
-        log.debug("Request DTO received: ApproverEmail={}, RequestHours={}",
-                request.getApproverEmail(), request.getRequestHours()); // Log các trường quan trọng từ DTO
+        log.info("--- NHÂN VIÊN {} GỬI YÊU CẦU OT ---", requesterLoginId);
+        log.info("Ngày: {}, Số giờ: {}, Lý do: {}",
+                request.getRequestDate(),
+                request.getRequestHours(),
+                request.getReason());
 
-        // 2. GỌI SERVICE
         OtRequestResponseDTO response = otRequestService.createRequest(requesterLoginId, request);
 
-        // 3. LOG ĐẦU RA (OUTPUT)
-        log.debug("OT Request created successfully. ID: {}, Status: {}",
-                response.getOtRequestId(), response.getStatus());
-        log.info("--- END OT REQUEST ---");
+        log.info("Gửi yêu cầu OT thành công! ID: {} → Chờ Admin duyệt", response.getOtRequestId());
 
         return ResponseEntity.ok(response);
     }

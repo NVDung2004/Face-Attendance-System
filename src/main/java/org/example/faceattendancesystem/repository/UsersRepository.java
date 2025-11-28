@@ -1,5 +1,6 @@
 package org.example.faceattendancesystem.repository;
 import org.example.faceattendancesystem.entity.Users;
+import org.example.faceattendancesystem.enums.Role;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -40,7 +41,6 @@ public interface UsersRepository extends JpaRepository<Users, String> {
     Optional<Users> findByEmail(String email);
     boolean existsByPhoneNumber(String phoneNumber);
     Optional<Users> findByEmployeeCode(String employeeCode);
-
-
+    List<Users> findByRole(Role role);
     boolean existsByEmployeeCode(String employeeCode);
 }

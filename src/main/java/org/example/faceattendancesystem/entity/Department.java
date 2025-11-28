@@ -24,4 +24,10 @@ public class Department {
     /** 2. Nhóm thông tin phòng ban */
     @Column(nullable = false)
     private String name;
+
+    @Column(name = "lead_employee_code", length = 30)
+    private String leadEmployeeCode;
+
+
+
 }

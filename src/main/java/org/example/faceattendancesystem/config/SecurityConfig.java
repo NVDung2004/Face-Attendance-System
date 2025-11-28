@@ -61,7 +61,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/attendance/admin/reset-employee").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/logs").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/logs/**").hasRole("ADMIN")
+                                // ============ OT REQUEST - EMPLOYEE ============
+                                .requestMatchers(HttpMethod.POST,   "/api/user/ot-requests").hasRole("EMPLOYEE")
+                                .requestMatchers(HttpMethod.GET,    "/api/user/ot-requests").hasRole("EMPLOYEE")
 
+                                // ============ OT REQUEST - ADMIN ============
+                                .requestMatchers("/api/admin/ot-requests").hasRole("ADMIN")
+                                .requestMatchers("/api/admin/ot-requests/**").hasRole("ADMIN")  // Bao gồm cả /{id} và các endpoint con sau này
                         // ✅ THÊM: Leave admin
                         .requestMatchers("/api/leave/pending").hasRole("ADMIN")
                         .requestMatchers("/api/leave/approve/**").hasRole("ADMIN")

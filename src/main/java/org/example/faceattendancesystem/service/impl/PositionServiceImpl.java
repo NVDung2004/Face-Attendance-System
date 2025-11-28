@@ -1,6 +1,7 @@
 package org.example.faceattendancesystem.service.impl;
 
 import org.example.faceattendancesystem.dto.PositionResponseDTO;
+import org.example.faceattendancesystem.entity.Department;
 import org.example.faceattendancesystem.entity.Positions; // Đã sửa: Import đúng Positions Entity
 import org.example.faceattendancesystem.exception.BusinessException;
 import org.example.faceattendancesystem.exception.ErrorCode;
@@ -55,27 +56,50 @@ public class PositionServiceImpl implements PositionService {
         return position.map(PositionMapper::toResponseDTO);//Goi hàm bên trái của class bên phải
     }
 
-    @Override
-    //Tạo mới Vị trí
-    public Positions createPosition(Positions position) {
-        if (positionRepository.existsByName(position.getName())) {
 
-            throw new BusinessException(ErrorCode.CATEGORY_ALREADY_EXISTS);
+    //Tạo mới Vị trí
+    @Override
+    public Positions createPosition(Positions position) {
+        if (position.getDepartment() == null || position.getDepartment().getDepartmentId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Phải chọn phòng ban!");
         }
-        Positions createdPosition = positionRepository.save(position);
-       return  createdPosition;
+
+        String name = position.getName().trim();
+        Long deptId = position.getDepartment().getDepartmentId();
+
+        // DÙNG METHOD MỚI – CHẠY NGON 100%
+        if (positionRepository.existsByNameAndDepartment_DepartmentId(name, deptId)) {
+            throw new BusinessException(ErrorCode.CATEGORY_ALREADY_EXISTS,
+                    "Vị trí '" + name + "' đã tồn tại trong phòng ban này!");
+        }
+
+        return positionRepository.save(position);
     }
 
     @Override
-    //Cập nhật Vị trí
-    public Positions updatePosition(Long id, Positions position) {
+    public Positions updatePosition(Long id, Positions updatedPosition) {
         Positions existing = positionRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
-        existing.setName(position.getName());
-        existing.setDepartment(position.getDepartment());// Cập nhật FK Department
+
+        String newName = updatedPosition.getName().trim();
+        Long newDeptId = updatedPosition.getDepartment().getDepartmentId();
+
+        // Kiểm tra trùng (trừ chính nó)
+        boolean isDuplicate = positionRepository.existsByNameAndDepartment_DepartmentId(newName, newDeptId);
+        boolean isSamePosition = existing.getPositionId().equals(id);
+
+        if (isDuplicate &&
+                (!existing.getName().equalsIgnoreCase(newName) ||
+                        !existing.getDepartment().getDepartmentId().equals(newDeptId))) {
+
+            throw new BusinessException(ErrorCode.CATEGORY_ALREADY_EXISTS,
+                    "Vị trí '" + newName + "' đã tồn tại trong phòng ban này!");
+        }
+
+        existing.setName(newName);
+        existing.setDepartment(updatedPosition.getDepartment());
         return positionRepository.save(existing);
     }
-
     @Override
     //Xóa Vị trí
     public void deletePosition(Long id) {

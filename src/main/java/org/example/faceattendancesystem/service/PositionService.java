@@ -3,7 +3,6 @@ package org.example.faceattendancesystem.service;
 // Phải import Entity Positions
 import org.example.faceattendancesystem.dto.PositionResponseDTO;
 import org.example.faceattendancesystem.entity.Positions;
-import org.example.faceattendancesystem.enums.Position; // Enum không cần thiết cho CRUD Entity
 
 import java.util.List;
 import java.util.Optional;

@@ -2,29 +2,44 @@ package org.example.faceattendancesystem.repository;
 
 import org.example.faceattendancesystem.entity.OtRequests;
 import org.example.faceattendancesystem.entity.Users;
+import org.example.faceattendancesystem.enums.OtRequestStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
 public interface OtRequestsRepository extends JpaRepository<OtRequests, Long> {
 
+    // Nhân viên xem đơn của mình
+    List<OtRequests> findAllByUserOrderByCreatedAtDesc(Users user);
 
-     //Tìm tất cả các yêu cầu OT được tạo bởi một User cụ thể (Requester).
-    List<OtRequests> findAllByUser(Users user);
+    // Lead/Admin xem đơn chờ duyệt
+    List<OtRequests> findAllByApproverAndStatusOrderByCreatedAtDesc(Users approver, OtRequestStatus status);
 
-    /**
-     * Tìm tất cả các yêu cầu OT mà một Approver cụ thể cần duyệt hoặc đã duyệt.
-     * @param approver Entity Users của người phê duyệt
-     * @return Danh sách OtRequests
-     */
-    List<OtRequests> findAllByApprover(Users approver);
+    List<OtRequests> findAllByApproverAndStatus(Users approver, OtRequestStatus status);
 
-    /**
-     * Tìm tất cả các yêu cầu OT theo trạng thái (Ví dụ: PENDING, APPROVED, REJECTED).
-     * @param status Trạng thái yêu cầu
-     * @return Danh sách OtRequests
-     */
-    List<OtRequests> findAllByStatus(String status);
+    List<OtRequests> findAllByStatusOrderByCreatedAtDesc(OtRequestStatus status);
+
+    // SỬA TẠI ĐÂY → ĐÚNG CHUẨN SPRING DATA JPA
+    List<OtRequests> findAllByOrderByCreatedAtDesc();
+
+    // Lọc theo ngày làm OT
+    List<OtRequests> findAllByRequestDateBetween(LocalDateTime start, LocalDateTime end);
+
+    // Tổng giờ OT đã duyệt
+    @Query("SELECT COALESCE(SUM(o.requestHours), 0.0) FROM OtRequests o WHERE o.user = :user AND o.status = 'APPROVED'")
+    Float getTotalApprovedHoursByUser(@Param("user") Users user);
+
+    Long countByApproverAndStatus(Users approver, OtRequestStatus status);
+
+    List<OtRequests> findAllByRequestDateBetweenAndStatus(LocalDateTime start, LocalDateTime end, OtRequestStatus status);
+
+    @Query("SELECT o FROM OtRequests o WHERE YEAR(o.requestDate) = :year AND MONTH(o.requestDate) = :month ORDER BY o.requestDate DESC")
+    List<OtRequests> findByYearAndMonth(@Param("year") int year, @Param("month") int month);
+
+    List<OtRequests> findAllByProcessedByOrderByProcessedAtDesc(Users processedBy);
 }

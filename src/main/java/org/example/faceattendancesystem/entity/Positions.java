@@ -21,7 +21,10 @@ public class Positions {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name="department_id")
     private Department department;
-
+    // Trong entity Positions.java
+//    @Enumerated(EnumType.STRING)
+//    @Column(name = "position_code", unique = true, nullable = false)
+//    private Position code;
     /** 2. Nhóm thông tin */
     @Column(nullable = false)
     private String name;

@@ -70,7 +70,9 @@ public enum ErrorCode {
     LEAVE_REQUEST_ALREADY_PROCESSED(1202, "Leave request has already been processed", HttpStatus.BAD_REQUEST),
     LEAVE_REQUEST_CONFLICT(1203, "You already have a leave request for this date", HttpStatus.CONFLICT),
     LEAVE_REQUEST_PAST_DATE(1204, "Cannot request leave for past date", HttpStatus.BAD_REQUEST),
-    LEAVE_REQUEST_INVALID_TYPE(1205, "Invalid leave type", HttpStatus.BAD_REQUEST);
+    LEAVE_REQUEST_INVALID_TYPE(1205, "Invalid leave type", HttpStatus.BAD_REQUEST),
+    BAD_REQUEST(4000, "Bad request", HttpStatus.BAD_REQUEST),
+    NOT_FOUND(4001, "Resource not found", HttpStatus.NOT_FOUND);
 
 
     ErrorCode(int code, String message, HttpStatusCode statusCode) {

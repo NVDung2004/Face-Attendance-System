@@ -1,9 +1,6 @@
 package org.example.faceattendancesystem.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.FutureOrPresent;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
@@ -13,8 +10,8 @@ import java.time.LocalDateTime;
 public class OtRequestCreateDTO {
 
     // Ngày giờ bắt đầu yêu cầu OT
-    @NotNull(message = "Ngày giờ yêu cầu OT không được để trống")
-    @FutureOrPresent(message = "Ngày yêu cầu phải là hiện tại hoặc tương lai")
+    @NotNull(message = "Vui lòng chọn ngày OT")
+    @PastOrPresent(message = "Không được chọn ngày trong quá khứ")  // Chỉ cấm ngày quá khứ, hôm nay được phép!
     private LocalDateTime requestDate;
 
     // Số giờ yêu cầu OT
@@ -24,10 +21,12 @@ public class OtRequestCreateDTO {
 
     // ID của người phê duyệt (Approver - Manager/Admin)
     // Nhân viên gửi lên ID của người quản lý mà họ muốn yêu cầu phê duyệt
-    @NotNull(message = " người phê duyệt không được để trống")
-    private String approverEmail;
+//    @NotNull(message = " người phê duyệt không được để trống")
+//    private String approverEmail;
 
     // (Tùy chọn) Lý do yêu cầu OT\
     @NotNull(message = " Lí do không được để trống")
     private String reason;
+
+//    private String overrideReason; // ví dụ: "Lead đang nghỉ phép", "Công việc khẩn cấp", "Lead đã từ chối trước đó"
 }

@@ -3,6 +3,7 @@ package org.example.faceattendancesystem.controller;
 import jakarta.validation.Valid;
 import org.example.faceattendancesystem.dto.*;
 import org.example.faceattendancesystem.entity.AttendanceLog;
+import org.example.faceattendancesystem.entity.Department;
 import org.example.faceattendancesystem.entity.ShiftConfig;
 import org.example.faceattendancesystem.entity.Users;
 import org.example.faceattendancesystem.enums.AttendanceStatus;
@@ -488,6 +489,7 @@ public class AttendanceController {
             ));
         }
     }
+
     // ✅ Helper: Build response
     private Map<String, Object> buildResponse(AttendanceLog log, boolean isNew) {
         return Map.of(
