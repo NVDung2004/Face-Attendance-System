@@ -31,3 +31,221 @@ frontend-react/node_modules/
 # React 
 frontend-react/build/ 
 frontend-react/dist/ 
+# ========================================
+# FACE ATTENDANCE SYSTEM - .gitignore
+# ========================================
+
+# ===== VIRTUAL ENVIRONMENT =====
+venv/
+.venv/
+env/
+ENV/
+.virtualenv/
+
+# ===== PYTHON COMPILED FILES =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ===== IDE & EDITOR =====
+# VS Code
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Eclipse
+.project
+.pydevproject
+.settings/
+
+# ===== JUPYTER NOTEBOOK =====
+.ipynb_checkpoints
+*.ipynb_checkpoints
+
+# ===== LOGS =====
+*.log
+logs/
+*.log.*
+
+# ===== DATABASE =====
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+
+# MySQL/PostgreSQL
+mysql-data/
+postgres-data/
+
+# ===== MODELS & WEIGHTS =====
+models/*.h5
+models/*.pb
+models/*.pth
+models/*.pt
+models/*.onnx
+models/weights/
+*.weights
+*.pkl
+*.pickle
+
+# Giữ lại folder models nhưng ignore file lớn
+!models/.gitkeep
+
+# ===== TEMP & CACHE =====
+temp/
+tmp/
+cache/
+*.tmp
+*.bak
+*.swp
+*.cache
+
+# ===== MEDIA FILES (nếu có) =====
+uploads/
+media/
+static/uploads/
+*.mp4
+*.avi
+*.mov
+
+# ===== FACE DATA (nếu có lưu ảnh khuôn mặt) =====
+face_data/
+registered_faces/
+*.jpg
+*.jpeg
+*.png
+
+# Trừ file demo/sample
+!samples/*.jpg
+!samples/*.png
+
+# ===== ENVIRONMENT VARIABLES =====
+.env
+.env.local
+.env.*.local
+*.env
+
+# ===== OS GENERATED =====
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Linux
+*~
+
+# ===== BACKUP FILES =====
+*.backup
+*.bak
+*.old
+*_backup/
+backup/
+
+# ===== TEST COVERAGE =====
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# ===== DOCUMENTATION BUILD =====
+docs/_build/
+site/
+
+# ===== PACKAGE MANAGER =====
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Poetry
+poetry.lock
+
+# Pipenv
+Pipfile.lock
+
+# ===== JAVA/MAVEN (Backend) =====
+target/
+.mvn/
+mvnw
+mvnw.cmd
+*.class
+*.jar
+!libs/*.jar
+
+# ===== SPRING BOOT =====
+application-local.properties
+application-dev.properties
+
+# ===== NODE MODULES (nếu có frontend) =====
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+
+# ===== PROPRIETARY/SENSITIVE =====
+# API Keys
+api_keys.txt
+credentials.json
+secrets.yaml
+
+# SSL Certificates
+*.pem
+*.key
+*.crt
+*.cer
+
+# ===== PROJECT SPECIFIC =====
+# Captured attendance photos
+attendance_photos/
+captured_faces/
+
+# Temporary face vectors
+temp_vectors/
