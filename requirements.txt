@@ -1,0 +1,60 @@
+# ========================================
+# FACE ATTENDANCE SYSTEM - REQUIREMENTS
+# ========================================
+
+# Core Computer Vision & Face Recognition
+opencv-python==4.8.1.78
+face-recognition==1.3.0
+dlib==19.24.2
+mediapipe==0.10.8
+
+# Deep Learning
+tensorflow==2.15.0
+keras==2.15.0
+numpy==1.24.3
+
+# Image Processing
+Pillow==10.1.0
+scikit-image==0.22.0
+
+# HTTP Requests & API
+requests==2.31.0
+urllib3==2.1.0
+
+# GUI - Tkinter (built-in, no need to install on Windows)
+# tkinter comes with Python
+
+# Text-to-Speech
+pyttsx3==2.90
+gTTS==2.4.0
+pygame==2.5.2
+
+# Audio Processing
+pyaudio==0.2.14
+playsound==1.3.0
+
+# Date & Time
+python-dateutil==2.8.2
+
+# System & OS
+psutil==5.9.6
+
+# Optional: Webcam handling
+imutils==0.5.4
+
+# Optional: QR Code
+qrcode==7.4.2
+
+# Optional: Excel export (if needed)
+openpyxl==3.1.2
+pandas==2.1.4
+
+# Optional: Logging
+colorama==0.4.6
+
+# Optional: Configuration
+python-dotenv==1.0.0
+
+# Development tools (optional)
+autopep8==2.0.4
+pylint==3.0.3
