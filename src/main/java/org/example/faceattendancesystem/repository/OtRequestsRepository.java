@@ -42,4 +42,6 @@ public interface OtRequestsRepository extends JpaRepository<OtRequests, Long> {
     List<OtRequests> findByYearAndMonth(@Param("year") int year, @Param("month") int month);
 
     List<OtRequests> findAllByProcessedByOrderByProcessedAtDesc(Users processedBy);
+    List<OtRequests> findByUserAndStatusAndRequestDateBetween(
+            Users user, OtRequestStatus status, LocalDateTime start, LocalDateTime end);
 }

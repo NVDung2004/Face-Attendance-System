@@ -95,7 +95,11 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         LeaveRequest saved = leaveRequestRepository.save(request);
 
         // TỰ ĐỘNG đánh dấu vắng có phép trong AttendanceLog
-        attendanceService.markAsLeave(saved.getEmployeeCode(), saved.getLeaveDate());
+        attendanceService.markAttendanceByLeaveType(
+                saved.getEmployeeCode(),
+                saved.getLeaveDate(),
+                saved.getLeaveType()
+        );
 
         return saved;
     }

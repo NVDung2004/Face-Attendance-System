@@ -29,6 +29,10 @@ public class RegisterRequestDTO {
             message = "Password phải có ít nhất 1 chữ hoa, 1 chữ thường và 1 số"
     )
     private String password;
+    private String levelName;             // Senior Developer, Intern... (hoặc levelCode)
+
+    // Lương thỏa thuận – có thể để trống (Admin sẽ set sau nếu cần)
+    private String negotiatedSalary;      // Ví dụ: "55000000" hoặc để trống
     private String positionName;
     private String departmentName;
     private String faceVectorBase64;

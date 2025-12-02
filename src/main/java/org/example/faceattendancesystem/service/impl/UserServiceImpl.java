@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.faceattendancesystem.dto.RegisterRequestDTO;
 import org.example.faceattendancesystem.dto.RegisterResponeDTO;
 import org.example.faceattendancesystem.entity.Department;
+import org.example.faceattendancesystem.entity.JobLevel;
 import org.example.faceattendancesystem.entity.Positions;
 import org.example.faceattendancesystem.enums.Role;
 import org.example.faceattendancesystem.enums.Status;
@@ -12,10 +13,12 @@ import org.example.faceattendancesystem.exception.BusinessException;
 import org.example.faceattendancesystem.exception.ErrorCode;
 import org.example.faceattendancesystem.mapper.RegisterMapper;
 import org.example.faceattendancesystem.repository.DepartmentRepository;
+import org.example.faceattendancesystem.repository.JobLevelRepository;
 import org.example.faceattendancesystem.repository.PositionRepository;
 import org.example.faceattendancesystem.security.JwtAuthenticationFilter;
 import org.example.faceattendancesystem.security.JwtTokenProvider;
 import org.example.faceattendancesystem.service.UserService;
+import org.hibernate.query.sql.internal.ParameterRecognizerImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -26,6 +29,7 @@ import org.example.faceattendancesystem.repository.UsersRepository;
 import org.example.faceattendancesystem.entity.Users;
 import org.example.faceattendancesystem.mapper.UserMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 
@@ -45,7 +49,8 @@ public class UserServiceImpl implements UserService {
     private JwtTokenProvider jwtTokenProvider;
     @Autowired
     private AuthenticationManager authenticationManager;
-
+    @Autowired
+    private JobLevelRepository jobLevelRepository;
     @Override // khi implenments từ file service phải overide method do method đang là abstract
     public LoginResponeDTO login(LoginRequestDTO request) {
         //tạo object Spring dùng tạm để giữ thông tin đăng nhập.
@@ -65,6 +70,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public RegisterResponeDTO register(RegisterRequestDTO request) {
+
+        // ===== 1. CHECK EMAIL / PHONE =====
         if (usersRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new RuntimeException("Email đã tồn tại trong công ty");
         }
@@ -72,33 +79,71 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Số điện thoại đã tồn tại trong công ty");
         }
 
+        // ===== 2. LOAD POSITION & DEPARTMENT =====
         Positions position = positionRepository.findByName(request.getPositionName())
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND, "Position không tồn tại"));
+
         Department department = departmentRepository.findByName(request.getDepartmentName())
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND, "Department không tồn tại"));
 
+        // ===== 3. LOAD JOB LEVEL (nếu có nhập levelName) =====
+        JobLevel jobLevel = null;
+        if (request.getLevelName() != null && !request.getLevelName().trim().isEmpty()) {
+            jobLevel = jobLevelRepository
+                    .findByDepartmentAndPositionAndLevelNameIgnoreCase(
+                            department,
+                            position,
+                            request.getLevelName().trim()
+                    )
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCode.CATEGORY_NOT_FOUND,
+                            "Không tìm thấy cấp bậc: " + request.getLevelName()
+                    ));
+        }
 
-        //Tạo entity user mới
+        // ===== 4. TẠO USER =====
         Users user = new Users();
-        String encoded = passwordEncoder.encode((request.getPassword()));//mã hoá password
-        user.setPassword(encoded);
-
-
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setFullName(request.getFullName());
         user.setEmail(request.getEmail());
-        String randomCode = "EMP" + System.currentTimeMillis(); // sinh ra random code cho nhân viên
-        user.setEmployeeCode(randomCode);
         user.setPhoneNumber(request.getPhoneNumber());
+
+        // GEN EMP CODE
+        user.setEmployeeCode("EMP" + System.currentTimeMillis());
+
         user.setPosition(position);
         user.setRole(Role.EMPLOYEE);
         user.setStatus(Status.ACTIVATED);
-        // Lưu vào DB trước khi map sang DTO
+
+        // ===== 5. GÁN JOB LEVEL + LƯƠNG KHUNG =====
+        if (jobLevel != null) {
+            user.setJobLevel(jobLevel);
+
+            // Nếu không nhập lương riêng → dùng lương khung
+            if (request.getNegotiatedSalary() == null || request.getNegotiatedSalary().trim().isEmpty()) {
+                user.setNegotiatedSalary(jobLevel.getBaseSalary());
+            }
+        }
+
+        // ===== 6. LƯƠNG THỎA THUẬN (nếu có) =====
+        if (request.getNegotiatedSalary() != null && !request.getNegotiatedSalary().trim().isEmpty()) {
+            try {
+                BigDecimal salary = new BigDecimal(
+                        request.getNegotiatedSalary().replaceAll("[^0-9]", "")
+                );
+                user.setNegotiatedSalary(salary);
+            } catch (Exception e) {
+                throw new RuntimeException("Lương không hợp lệ");
+            }
+        }
+
+        // ===== 7. SAVE USER =====
         Users savedUser = usersRepository.save(user);
 
-        RegisterResponeDTO response = RegisterMapper.toRegisterResponseDTO(savedUser);
-        return response;
-
+        // ===== 8. RETURN DTO =====
+        return RegisterMapper.toRegisterResponseDTO(savedUser);
     }
+
 
     @Override
     public boolean resetPassword(String employeeCode, String newPassword) {

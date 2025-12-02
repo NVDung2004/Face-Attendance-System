@@ -21,6 +21,14 @@ public class RegisterMapper {
         dto.setPhoneNumber(user.getPhoneNumber());
         dto.setRole(user.getRole().name());
         dto.setStatus(user.getStatus() == Status.ACTIVATED);
+        if (user.getJobLevel() != null) {
+            dto.setLevelName(user.getJobLevel().getLevelName());
+        }
+
+        // Thêm negotiatedSalary nếu có
+        if (user.getNegotiatedSalary() != null) {
+            dto.setNegotiatedSalary(user.getNegotiatedSalary().toPlainString());
+        }
         return dto;
     }
 }

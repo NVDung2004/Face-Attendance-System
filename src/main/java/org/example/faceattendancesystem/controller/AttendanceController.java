@@ -11,6 +11,7 @@ import org.example.faceattendancesystem.enums.AttendanceOverrideType;
 import org.example.faceattendancesystem.exception.BusinessException;
 import org.example.faceattendancesystem.exception.ErrorCode;
 import org.example.faceattendancesystem.repository.AttendanceLogRepository;
+import org.example.faceattendancesystem.repository.AttendanceOverrideRepository;
 import org.example.faceattendancesystem.repository.ShiftConfigRepository;
 import org.example.faceattendancesystem.repository.UsersRepository;
 import org.example.faceattendancesystem.service.AttendanceService;
@@ -45,13 +46,14 @@ public class AttendanceController {
     private AttendanceService attendanceService;
     @Autowired
     private AttendanceLogRepository attendanceLogRepository;
-
+    @Autowired
+    private AttendanceOverrideRepository attendanceOverrideRepository;
     /**
      * Main: Process Check-in / Check-out
      */
     @PostMapping("/process")
     public ResponseEntity<AttendanceResponseDTO> processAttendance(
-            @Valid @RequestBody AttendanceRequestDTO request) {
+             @RequestBody AttendanceRequestDTO request) {
         try {
             AttendanceResponseDTO response = attendanceService.processAttendance(request);
             return ResponseEntity.ok(response);
@@ -117,160 +119,105 @@ public class AttendanceController {
     /**
      * Admin: Set attendance time for single employee
      */
-    @PostMapping("/admin/set-time")
+    // API MỚI : Admin sửa tay chấm công (HOÀN HẢO HƠN /admin/set-time)
+    @PostMapping("/admin/override")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> setAttendanceTime(@RequestBody SetAttendanceTimeDTO request) {
-        logger.info("✅ setAttendanceTime called with payload: {}", request);
+    public ResponseEntity<AttendanceResponseDTO> manualOverride(@Valid @RequestBody ManualOverrideDTO dto) {
         try {
-            if (request.getEmployeeCode() == null || request.getEmployeeCode().isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT, "Employee code required");
-            }
-
-            Users user = usersRepository.findByLoginId(request.getEmployeeCode())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
-                            "Employee not found: " + request.getEmployeeCode()));
-
-            LocalDate workDate = request.getWorkDate() != null ? request.getWorkDate() : LocalDate.now();
-
-            // ✅ STEP 1: Lấy hoặc tạo log
-            List<AttendanceLog> existingLogs = attendanceLogRepository
-                    .findByUserAndWorkDate(user, workDate);
-
-            AttendanceLog log;
-            boolean isNew = false;
-
-            if (!existingLogs.isEmpty()) {
-                if (existingLogs.size() > 1) {
-                    logger.warn("Found {} records. Keeping newest, deleting others.", existingLogs.size());
-
-                    AttendanceLog newestLog = existingLogs.stream()
-                            .max(Comparator.comparing(AttendanceLog::getAttendance_log_id))
-                            .orElse(existingLogs.get(0));
-
-                    List<AttendanceLog> logsToDelete = existingLogs.stream()
-                            .filter(l -> !l.getAttendance_log_id().equals(newestLog.getAttendance_log_id()))
-                            .toList();
-
-                    attendanceLogRepository.deleteAll(logsToDelete);
-                    log = newestLog;
-                } else {
-                    log = existingLogs.get(0);
-                }
-            } else {
-                log = new AttendanceLog();
-                log.setUser(user);
-                log.setWorkDate(workDate);
-                log.setCreatedAt(LocalDateTime.now());
-                isNew = true;
-            }
-
-            ShiftConfig shiftConfig = shiftConfigRepository.findByShiftName("Morning")
-                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT,
-                            "Shift config not found"));
-
-            LocalTime shiftStartTime = shiftConfig.getStartTime();
-            LocalTime shiftEndTime = shiftConfig.getEndTime();
-
-            // ✅ STEP 2: Gán giờ mới
-            if (request.getCheckInTime() != null) {
-                log.setCheckInTime(request.getCheckInTime());
-                logger.info("✓ Check-in set: {}", request.getCheckInTime().toLocalTime());
-            }
-
-            if (request.getCheckOutTime() != null) {
-                log.setCheckOutTime(request.getCheckOutTime());
-                logger.info("✓ Check-out set: {}", request.getCheckOutTime().toLocalTime());
-            }
-
-            // ✅ STEP 3: Tính STATUS theo shift time
-            calculateAttendanceStatus(log, shiftStartTime, shiftEndTime);
-
-            // ✅ STEP 4: Xử lý OVERRIDE
-            if (request.getOverrideType() != null && !request.getOverrideType().equals("NONE")) {
-                applyOverride(log, request.getOverrideType(), request.getReason(), user);
-            }
-
-            log.setUpdatedAt(LocalDateTime.now());
-            attendanceLogRepository.save(log);
-
-            logger.info("✓ Attendance set for {} | Status: {} | OT: {}min | Override: {}",
-                    request.getEmployeeCode(), log.getAttendanceStatus(),
-                    log.getOtMinutes(), request.getOverrideType());
-
-            return ResponseEntity.ok(buildResponse(log, isNew));
-
+            AttendanceResponseDTO result = attendanceService.manualOverrideAttendance(dto);
+            logger.warn("ADMIN ĐÃ SỬA TAY CHẤM CÔNG: {} | {} | {} | Lý do: {}",
+                    dto.employeeCode(), dto.date(), dto.status(), dto.reason());
+            return ResponseEntity.ok(result);
         } catch (BusinessException e) {
-            logger.error("Business error: {}", e.getMessage());
+            logger.error("Override failed: {}", e.getMessage());
             throw e;
-        } catch (Exception e) {
-            logger.error("Error: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
         }
     }
 
-    /**
-     * Admin: Set attendance time for ALL employees (Bulk)
-     */
-    @PostMapping("/admin/set-time-bulk")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> setAttendanceTimeBulk(@RequestBody SetAttendanceTimeBulkDTO request) {
+    // API 2: Lấy tổng hợp chấm công hôm nay (CHO MÀN HÌNH LỚN Ở CỔNG)
+    @GetMapping("/today-summary")
+    public ResponseEntity<List<AttendanceResponseDTO>> getTodaySummary() {
         try {
-            LocalDate workDate = request.getWorkDate() != null ? request.getWorkDate() : LocalDate.now();
-            List<Users> allEmployees = usersRepository.findAll();
+            List<AttendanceResponseDTO> summary = attendanceService.getTodaySummary();
+            logger.info("Truy xuất tổng hợp chấm công hôm nay: {} nhân viên", summary.size());
+            return ResponseEntity.ok(summary);
+        } catch (Exception e) {
+            logger.error("Lỗi lấy today summary: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(List.of());
+        }
+    }
 
-            if (allEmployees.isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT, "No employees found");
+    // API  3: Xóa log chấm công của 1 nhân viên 1 ngày (khi cần sửa lại từ đầu)
+    @DeleteMapping("/admin/delete-log")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> deleteAttendanceLog(@RequestBody Map<String, String> request) {
+        try {
+            String employeeCode = request.get("employeeCode");
+            LocalDate date = LocalDate.parse(request.get("date"));
+
+            if (employeeCode == null || date == null) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "employeeCode và date là bắt buộc");
             }
 
-            ShiftConfig shiftConfig = shiftConfigRepository.findByShiftName("Morning")
-                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT, "Shift config not found"));
-
-            LocalTime shiftStartTime = shiftConfig.getStartTime();
-            int successCount = 0;
-
-            for (Users user : allEmployees) {
-                List<AttendanceLog> existingLogs = attendanceLogRepository.findByUserAndWorkDate(user, workDate);
-
-                AttendanceLog log = existingLogs.stream().findFirst().orElseGet(() -> {
-                    AttendanceLog newLog = new AttendanceLog();
-                    newLog.setUser(user);
-                    newLog.setWorkDate(workDate);
-                    newLog.setCreatedAt(LocalDateTime.now());
-                    return newLog;
-                });
-
-                log.setAttendanceStatus(null);
-
-                if (request.getCheckInTime() != null) {
-                    log.setCheckInTime(request.getCheckInTime());
-                    LocalTime checkInTime = request.getCheckInTime().toLocalTime();
-                    log.setAttendanceStatus(checkInTime.isAfter(shiftStartTime) ? AttendanceStatus.LATE : AttendanceStatus.ON_TIME);
-                }
-
-                if (request.getCheckOutTime() != null) {
-                    log.setCheckOutTime(request.getCheckOutTime());
-                }
-
-                log.setUpdatedAt(LocalDateTime.now());
-                attendanceLogRepository.save(log);
-                successCount++;
-            }
-
-            logger.info("✓ Bulk set attendance for {} employees on {}", successCount, workDate);
+            attendanceService.deleteAttendanceLogByUserAndDate(employeeCode, date);
+            logger.warn("ADMIN ĐÃ XÓA LOG CHẤM CÔNG: {} | {}", employeeCode, date);
 
             return ResponseEntity.ok(Map.of(
-                    "message", "Attendance time updated for all employees",
-                    "totalEmployees", allEmployees.size(),
-                    "successCount", successCount,
-                    "date", workDate.toString()
+                    "message", "Đã xóa thành công log chấm công",
+                    "employeeCode", employeeCode,
+                    "date", date.toString()
             ));
+        } catch (BusinessException e) {
+            throw e;
         } catch (Exception e) {
-            logger.error("Error setting bulk attendance: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            logger.error("Lỗi xóa log: {}", e.getMessage());
+            return ResponseEntity.badRequest()
                     .body(Map.of("error", e.getMessage()));
         }
     }
+    @DeleteMapping("/admin/test/clean-log/{id}")
+    public ResponseEntity<?> cleanLogForTest(@PathVariable Long id) {
+        attendanceOverrideRepository.deleteByAttendanceLogId(id); // xóa override trước
+        attendanceLogRepository.deleteById(id);                   // xóa log
+        return ResponseEntity.ok("ĐÃ DỌN SẠCH LOG " + id + " – TEST THOẢI MÁI!");
+    }
+    // API  4: Public - Hiển thị thông tin ca làm việc + số người đã check-in hôm nay
+    @GetMapping("/public/dashboard")
+    public ResponseEntity<Map<String, Object>> getPublicDashboard() {
+        try {
+            LocalDate today = LocalDate.now();
+            long totalEmployees = usersRepository.count();
+            long checkedInToday = attendanceLogRepository.countByWorkDate(today);
+
+            Map<String, String> shift = attendanceService.getCurrentShiftTime();
+
+            Map<String, Object> dashboard = Map.of(
+                    "date", today.toString(),
+                    "totalEmployees", totalEmployees,
+                    "checkedInToday", checkedInToday,
+                    "absentToday", totalEmployees - checkedInToday,
+                    "shiftStart", shift.getOrDefault("startTime", "08:00"),
+                    "shiftEnd", shift.getOrDefault("endTime", "17:00"),
+                    "message", "Chào mừng đến công ty! Chúc một ngày làm việc hiệu quả!"
+            );
+
+            logger.info("Public dashboard accessed: {}/{} đã check-in", checkedInToday, totalEmployees);
+            return ResponseEntity.ok(dashboard);
+        } catch (Exception e) {
+            logger.error("Lỗi public dashboard: {}", e.getMessage());
+            return ResponseEntity.ok(Map.of(
+                    "date", LocalDate.now().toString(),
+                    "totalEmployees", 0,
+                    "checkedInToday", 0,
+                    "absentToday", 0,
+                    "shiftStart", "08:00",
+                    "shiftEnd", "17:00",
+                    "message", "Hệ thống đang bảo trì..."
+            ));
+        }
+    }
+
 
     /**
      * Admin: Reset ALL attendance for today
@@ -298,52 +245,7 @@ public class AttendanceController {
         }
     }
 
-    /**
-     * Admin: Reset single employee attendance for today
-     */
-    @PostMapping("/admin/reset-employee")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, String>> resetSingleEmployee(@RequestBody Map<String, String> request) {
-        logger.info("✅ resetSingleEmployee called with payload: {}", request);
-        try {
-            String employeeCode = request.get("employeeCode");
 
-            if (employeeCode == null || employeeCode.trim().isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT, "Employee code required");
-            }
-
-            Users user = usersRepository.findByLoginId(employeeCode)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
-                            "Employee not found: " + employeeCode));
-
-            LocalDate today = LocalDate.now();
-
-            List<AttendanceLog> todayLogs = attendanceLogRepository
-                    .findByUserAndWorkDate(user, today);
-
-            int deletedCount = 0;
-            if (!todayLogs.isEmpty()) {
-                attendanceLogRepository.deleteAll(todayLogs);
-                deletedCount = todayLogs.size();
-                logger.info("✓ Deleted {} record(s) for {} on {}",
-                        deletedCount, employeeCode, today);
-            } else {
-                logger.warn("No records found for {} on {}", employeeCode, today);
-            }
-
-            return ResponseEntity.ok(Map.of(
-                    "message", "Record deleted for " + employeeCode,
-                    "count", String.valueOf(deletedCount)
-            ));
-        } catch (BusinessException e) {
-            logger.error("Business error: {}", e.getMessage());
-            throw e;
-        } catch (Exception e) {
-            logger.error("Error resetting single employee: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
-        }
-    }
 
     /**
      * Get all attendance logs

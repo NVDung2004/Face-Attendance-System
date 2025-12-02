@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,5 +24,8 @@ public interface AttendanceLogRepository extends JpaRepository<AttendanceLog, Lo
     List<AttendanceLog> findByWorkDate(LocalDate workDate);
     List<AttendanceLog> findByUserAndWorkDate(Users user, LocalDate workDate);
     List<AttendanceLog> findAllByUserAndWorkDate(Users user, LocalDate workDate);
+    void deleteByUserAndWorkDate(Users user, LocalDate workDate);
+    long countByWorkDate(LocalDate workDate);
+    List<AttendanceLog> findByUserAndCheckInTimeBetween(Users user, LocalDateTime start, LocalDateTime end);
 
 }

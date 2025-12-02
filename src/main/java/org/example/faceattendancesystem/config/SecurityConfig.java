@@ -36,15 +36,25 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/auth/login").permitAll()
                         .requestMatchers("/api/user/auth/login").permitAll()
                         .requestMatchers("/api/attendance/process").permitAll()
-                                .requestMatchers("/api/attendance/shift-time").permitAll()
-                        // ============ EMPLOYEE API ============
+                        .requestMatchers("/api/attendance/shift-time").permitAll()
+                        .requestMatchers("/api/attendance/today-summary").permitAll()           // Màn hình lớn ở cổng – ai cũng xem được
+                        .requestMatchers("/api/attendance/public/dashboard").permitAll()
+                                .requestMatchers("/api/payroll/health").permitAll()
+
+                                // ============ EMPLOYEE API ============
                         .requestMatchers("/api/user/**").hasRole("EMPLOYEE")
                         .requestMatchers("/api/user/ot-requests").hasRole("EMPLOYEE")
                         .requestMatchers("/api/user/auth/change-password").hasRole("EMPLOYEE")
-                        // ✅ THÊM: Leave request (EMPLOYEE)
+                        // Leave request (EMPLOYEE)
                         .requestMatchers(HttpMethod.POST, "/api/leave/request").hasRole("EMPLOYEE")
                         .requestMatchers(HttpMethod.GET, "/api/leave/my-leaves").hasRole("EMPLOYEE")
+                        // ============ PAYROLL API ============
+                        .requestMatchers(HttpMethod.GET, "/api/payroll/my-salary").hasAnyRole("EMPLOYEE", "ADMIN") // Nhân viên xem lương của mình
+                        .requestMatchers(HttpMethod.GET, "/api/payroll/{employeeCode}").hasRole("ADMIN")             // Admin xem lương 1 nhân viên
+                        .requestMatchers(HttpMethod.GET, "/api/payroll/all").hasRole("ADMIN")                        // Admin xem bảng lương toàn công ty
+                        .requestMatchers(HttpMethod.POST, "/api/payroll/adjust").hasRole("ADMIN")                        // Admin xem bảng lương toàn công ty
 
+                                // Health check
                         // ============ ADMIN API ============
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/departments/**").hasRole("ADMIN")
@@ -56,9 +66,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/attendance/admin/register-face").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/reset").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/set-shift-time").hasRole("ADMIN")
-                        .requestMatchers("/api/attendance/admin/set-time-bulk").hasRole("ADMIN")
-                        .requestMatchers("/api/attendance/admin/set-time").hasRole("ADMIN")
-                        .requestMatchers("/api/attendance/admin/reset-employee").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/override").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/admin/delete-log").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/logs").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/admin/logs/**").hasRole("ADMIN")
                                 // ============ OT REQUEST - EMPLOYEE ============
@@ -68,7 +77,7 @@ public class SecurityConfig {
                                 // ============ OT REQUEST - ADMIN ============
                                 .requestMatchers("/api/admin/ot-requests").hasRole("ADMIN")
                                 .requestMatchers("/api/admin/ot-requests/**").hasRole("ADMIN")  // Bao gồm cả /{id} và các endpoint con sau này
-                        // ✅ THÊM: Leave admin
+                        // THÊM: Leave admin
                         .requestMatchers("/api/leave/pending").hasRole("ADMIN")
                         .requestMatchers("/api/leave/approve/**").hasRole("ADMIN")
                         .requestMatchers("/api/leave/reject/**").hasRole("ADMIN")

@@ -4,13 +4,13 @@ public enum AttendanceStatus {
     PRESENT("Present"),
     ABSENT("Absent"),
     LATE("Late"),
-    ON_TIME("On Time"),  // ✅ THÊM MỚI
+    ON_TIME("On Time"),
     EARLY_LEAVE("Early Leave"),
     LEAVE("On Leave"),
     OVERTIME("Overtime"),
     INCOMPLETE("Incomplete"),
-    FULL_TIME("Full Time"),  // ✅ THÊM MỚI
-    LATE_EARLY_LEAVE("Late & Early Leave");  // ✅ THÊM MỚI
+    FULL_TIME("Full Time"),
+    LATE_EARLY_LEAVE("Late & Early Leave");
 
     private final String displayName;
 
@@ -24,6 +24,17 @@ public enum AttendanceStatus {
 
     @Override
     public String toString() {
-        return displayName;
+        return this.displayName;
+    }
+
+    // THÊM HÀM NÀY ĐỂ TRÁNH LỖI KHI DÙNG valueOf() VỚI CHUỖI CÓ DẤU "&"
+    public static AttendanceStatus fromDisplayName(String displayName) {
+        if (displayName == null) return null;
+        for (AttendanceStatus status : values()) {
+            if (status.displayName.equals(displayName)) {
+                return status;
+            }
+        }
+        return null;
     }
 }

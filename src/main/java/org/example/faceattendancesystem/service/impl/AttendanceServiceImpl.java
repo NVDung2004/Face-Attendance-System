@@ -3,10 +3,9 @@ package org.example.faceattendancesystem.service.impl;
 import jakarta.transaction.Transactional;
 import org.example.faceattendancesystem.dto.AttendanceRequestDTO;
 import org.example.faceattendancesystem.dto.AttendanceResponseDTO;
-import org.example.faceattendancesystem.entity.AttendanceLog;
-import org.example.faceattendancesystem.entity.FaceVector;
-import org.example.faceattendancesystem.entity.ShiftConfig;
-import org.example.faceattendancesystem.entity.Users;
+import org.example.faceattendancesystem.dto.ManualOverrideDTO;
+import org.example.faceattendancesystem.entity.*;
+import org.example.faceattendancesystem.enums.AttendanceOverrideType;
 import org.example.faceattendancesystem.enums.AttendanceStatus;
 import org.example.faceattendancesystem.exception.BusinessException;
 import org.example.faceattendancesystem.exception.ErrorCode;
@@ -25,10 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class AttendanceServiceImpl implements AttendanceService {
@@ -45,7 +41,8 @@ public class AttendanceServiceImpl implements AttendanceService {
     private AttendanceLogRepository attendanceLogRepository;
     @Autowired
     private LeaveRequestRepository leaveRequestRepository;
-
+  @Autowired
+  private  AttendanceOverrideRepository attendanceOverrideRepository;
     private static final double MIN_SIMILARITY_THRESHOLD = 0.62;
     private static final int EMBEDDING_SIZE = 128;
     private static final int MAX_CHECKIN_PER_DAY = 3;
@@ -178,10 +175,12 @@ public class AttendanceServiceImpl implements AttendanceService {
      * Main: Process Attendance (Auto Check-in/Check-out)
      */
     @Override
+    @Transactional
     public AttendanceResponseDTO processAttendance(AttendanceRequestDTO request) {
         LocalDateTime currentTime = LocalDateTime.now();
         LocalDate today = currentTime.toLocalDate();
 
+        // Decode face vector
         byte[] faceVectorBytes;
         try {
             faceVectorBytes = Base64.getDecoder().decode(request.getFaceVectorBase64());
@@ -191,91 +190,126 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         Users user;
 
-        // Mode 1: Manual employee code
-        if (request.getEmployeeCode() != null && !request.getEmployeeCode().isEmpty()) {
-            logger.info("Mode 1: Manual employee code: {}", request.getEmployeeCode());
-
+        // Nếu có truyền employeeCode (manual mode) → verify face
+        // Nếu có employeeCode (manual mode)
+        if (request.getEmployeeCode() != null && !request.getEmployeeCode().isBlank()) {
             user = usersRepository.findByLoginId(request.getEmployeeCode())
                     .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
-                            "Employee not found: " + request.getEmployeeCode()));
+                            "Không tìm thấy nhân viên: " + request.getEmployeeCode()));
 
             if (!verifyFaceVector(user, faceVectorBytes)) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT, "Face verification failed");
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "Xác thực khuôn mặt thất bại");
             }
-        }
-        // Mode 2: Auto-detect from face
-        else {
-            logger.info("Mode 2: Auto-detect from face vector");
+        } else {
+            // Auto mode
             user = findUserByFaceVector(faceVectorBytes);
         }
 
-        // ✅ CHECK: Có log admin set hôm nay chưa?
-        List<AttendanceLog> existingLogs = attendanceLogRepository
-                .findByUserAndWorkDate(user, today);
 
-        if (!existingLogs.isEmpty()) {
-            AttendanceLog log = existingLogs.get(0);
-            logger.info("✓ Found admin-set log for {}", user.getEmployeeCode());
+        // TÌM BẢN GHI HÔM NAY (có hoặc không có check-out)
+        List<AttendanceLog> logs = attendanceLogRepository.findByUserAndWorkDate(user, today);
+        AttendanceLog todayLog = logs.isEmpty() ? null : logs.get(0);
 
-            // ✅ Nếu chưa checkout → đây là CHECK-OUT
-            if (log.getCheckOutTime() == null) {
-                logger.info("✓ Ongoing log found, processing CHECK-OUT");
-                return processCheckOut(user, log, currentTime);
-            }
-            // ✅ Nếu đã checkout → dùng lại log này (không tạo mới)
-            else {
-                logger.info("✓ Already checked out. Admin-set log status: {}", log.getAttendanceStatus());
-                // ✅ Trả về log cũ (admin-set status)
-                return AttendanceMapper.toResponseDTO(log);
-            }
+
+        // SIÊU QUAN TRỌNG: NẾU ADMIN ĐÃ SỬA TAY → KHÓA CHẾT, KHÔNG CHO QUÉT MẶT LẦN 2!
+        if (todayLog != null && Boolean.TRUE.equals(todayLog.isOverridden())) {
+            logger.info("BLOCKED ATTENDANCE: {} đã được Admin sửa tay bởi Admin → Không cho phép quét mặt thêm!",
+                    user.getEmployeeCode());
+
+            // Chỉ cập nhật thời gian truy cập cuối (tùy chọn)
+            todayLog.setUpdatedAt(currentTime);
+            attendanceLogRepository.save(todayLog);
+
+            // Trả về dữ liệu chính thức của Admin
+            return AttendanceMapper.toResponseDTO(todayLog);
         }
 
-        // ✅ Không có log admin → Tìm ongoing log (auto check-in trước đó)
+        // === BÌNH THƯỜNG: CHƯA BỊ OVERRIDE → xử lý check-in/check-out như cũ ===
+
         Optional<AttendanceLog> ongoingLog = attendanceLogRepository
                 .findByUserAndWorkDateAndCheckOutTimeIsNull(user, today);
 
         if (ongoingLog.isPresent()) {
-            logger.info("Found ongoing check-in → Processing CHECK-OUT");
+            logger.info("Đã có log đang làm việc → Xử lý CHECK-OUT cho {}", user.getEmployeeCode());
             return processCheckOut(user, ongoingLog.get(), currentTime);
-        } else {
-            logger.info("No ongoing check-in → Processing new CHECK-IN");
-
-            // Check limit
-            List<AttendanceLog> todayLogs = attendanceLogRepository
-                    .findByUserAndWorkDate(user, today);
-
-            if (todayLogs.size() >= MAX_CHECKIN_PER_DAY) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT,
-                        String.format("Maximum check-in limit (%d) exceeded for today", MAX_CHECKIN_PER_DAY));
-            }
-
-            return processCheckIn(user, currentTime);
         }
-    }
 
+        logger.info("Chưa có log hôm nay → Tạo CHECK-IN mới cho {}", user.getEmployeeCode());
+        return processCheckIn(user, currentTime);
+    }
     /**
      * Logic Check-in
      */
+    /**
+     * - Chống check-in nhiều lần trong ngày
+     * - Tự động phát hiện ON_TIME / LATE
+     * - Hỗ trợ admin đã set sẵn (không ghi đè)
+     * - Ghi log rõ ràng
+     */
     private AttendanceResponseDTO processCheckIn(Users user, LocalDateTime checkInTime) {
-        AttendanceLog newLog = new AttendanceLog();
-        newLog.setUser(user);
-        newLog.setWorkDate(checkInTime.toLocalDate());
-        newLog.setCheckInTime(checkInTime);
-        newLog.setCreatedAt(LocalDateTime.now());
-        newLog.setUpdatedAt(LocalDateTime.now());
-
+        LocalDate today = checkInTime.toLocalDate();
         LocalTime checkInTimeOnly = checkInTime.toLocalTime();
         LocalTime shiftStart = getShiftStartTime();
 
-        if (checkInTimeOnly.isAfter(shiftStart)) {
+        // BƯỚC 1: KIỂM TRA XEM ADMIN ĐÃ SET SẴN HÔM NAY CHƯA?
+        List<AttendanceLog> adminSetLogs = attendanceLogRepository
+                .findByUserAndWorkDate(user, today);
+
+        if (!adminSetLogs.isEmpty()) {
+            AttendanceLog adminLog = adminSetLogs.get(0);
+            logger.info("ADMIN ĐÃ SET SẴN CHO {} NGÀY {} → KHÔNG GHI ĐÈ!",
+                    user.getEmployeeCode(), today);
+            return AttendanceMapper.toResponseDTO(adminLog);
+        }
+
+        // BƯỚC 2: KIỂM TRA ĐÃ CHECK-IN HÔM NAY CHƯA?
+        Optional<AttendanceLog> existingLog = attendanceLogRepository
+                .findByUserAndWorkDateAndCheckOutTimeIsNull(user, today);
+
+        if (existingLog.isPresent()) {
+            // ĐÃ CHECK-IN RỒI → TRẢ VỀ LOG CŨ (không tạo mới)
+            AttendanceLog log = existingLog.get();
+            logger.info("ĐÃ CHECK-IN TRƯỚC ĐÓ {} → KHÔNG TẠO MỚI", checkInTimeOnly);
+            return AttendanceMapper.toResponseDTO(log);
+        }
+
+        // BƯỚC 3: KIỂM TRA GIỚI HẠN CHECK-IN (TỐI ĐA 3 LẦN/NGÀY)
+        long todayCheckIns = attendanceLogRepository
+                .findByUserAndWorkDate(user, today).size();
+
+        if (todayCheckIns >= MAX_CHECKIN_PER_DAY) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    "Đã đạt giới hạn check-in hôm nay (" + MAX_CHECKIN_PER_DAY + " lần)");
+        }
+
+        // BƯỚC 4: TẠO LOG MỚI
+        AttendanceLog newLog = new AttendanceLog();
+        newLog.setUser(user);
+        newLog.setWorkDate(today);
+        newLog.setCheckInTime(checkInTime);
+        newLog.setCreatedAt(LocalDateTime.now());
+        newLog.setUpdatedAt(LocalDateTime.now());
+        newLog.setOtMinutes(0);
+        newLog.setTotalWorkingMinutes(0); // sẽ cập nhật khi check-out
+
+        // BƯỚC 5: XÁC ĐỊNH TRẠNG THÁI CHECK-IN
+        boolean isLate = checkInTimeOnly.isAfter(shiftStart);
+
+        if (isLate) {
             newLog.setAttendanceStatus(AttendanceStatus.LATE);
+            logger.info("CHECK-IN MUỘN | {} | Giờ vào: {} | Ca bắt đầu: {}",
+                    user.getEmployeeCode(), checkInTimeOnly, shiftStart);
         } else {
             newLog.setAttendanceStatus(AttendanceStatus.ON_TIME);
+            logger.info("CHECK-IN ĐÚNG GIỜ | {} | Giờ vào: {} | Ca bắt đầu: {}",
+                    user.getEmployeeCode(), checkInTimeOnly, shiftStart);
         }
 
         AttendanceLog savedLog = attendanceLogRepository.save(newLog);
-        logger.info("✓ Check-in successful - User: {} ({}) at {}",
-                user.getEmployeeCode(), user.getFullName(), checkInTimeOnly);
+
+        logger.info("CHECK-IN THÀNH CÔNG | {} ({}) | Thời gian: {} | Trạng thái: {}",
+                user.getEmployeeCode(), user.getFullName(), checkInTimeOnly,
+                savedLog.getAttendanceStatus().getDisplayName());
 
         return AttendanceMapper.toResponseDTO(savedLog);
     }
@@ -283,33 +317,49 @@ public class AttendanceServiceImpl implements AttendanceService {
     /**
      * Logic Check-out
      */
+    /**
+     * CHECK-OUT HOÀN HẢO 2025 – CHỐNG CHECK-OUT NHẦM KHI RA KHỎI CAMERA 2 GIÂY
+     */
     private AttendanceResponseDTO processCheckOut(Users user, AttendanceLog log, LocalDateTime checkOutTime) {
-        log.setCheckOutTime(checkOutTime);
-
-        long totalMinutes = ChronoUnit.MINUTES.between(log.getCheckInTime(), checkOutTime);
-        double totalHours = totalMinutes / 60.0;
-
-        LocalTime checkOutTimeOnly = checkOutTime.toLocalTime();
-        LocalTime shiftEndTime = getShiftEndTime();
-
-        // ✅ Update status based on check-out time
-        String checkOutStatus = checkOutTimeOnly.isBefore(shiftEndTime) ? "EARLY_LEAVE" : "FULL_TIME";
-
-        String currentStatus = log.getAttendanceStatus().toString();
-        if ("ON_TIME".equals(currentStatus)) {
-            log.setAttendanceStatus(AttendanceStatus.valueOf(checkOutStatus));
-        } else if ("LATE".equals(currentStatus) && "EARLY_LEAVE".equals(checkOutStatus)) {
-            log.setAttendanceStatus(AttendanceStatus.LATE_EARLY_LEAVE);
+        // CHỐNG CHECK-OUT NHẦM – PHẢI ĐẶT Ở ĐẦU!
+        long minutesWorked = ChronoUnit.MINUTES.between(log.getCheckInTime(), checkOutTime);
+        if (minutesWorked < 10) {
+            logger.info("BỎ QUA check-out nhầm – {} chỉ làm {} phút {} giây",
+                    user.getEmployeeCode(), minutesWorked, (checkOutTime.getSecond() - log.getCheckInTime().getSecond()));
+            return AttendanceMapper.toResponseDTO(log); // Trả về log cũ, không lưu gì cả
         }
 
+        log.setCheckOutTime(checkOutTime);
         log.setUpdatedAt(LocalDateTime.now());
-        AttendanceLog savedLog = attendanceLogRepository.save(log);
 
-        logger.info("✓ Check-out successful - User: {} ({}) at {} | Total hours: {} | Status: {}",
-                user.getEmployeeCode(), user.getFullName(), checkOutTimeOnly,
-                String.format("%.2f", totalHours), log.getAttendanceStatus());
+        LocalTime checkInTimeOnly = log.getCheckInTime().toLocalTime();
+        LocalTime checkOutTimeOnly = checkOutTime.toLocalTime();
+        LocalTime shiftEnd = getShiftEndTime();
 
-        return AttendanceMapper.toResponseDTO(savedLog);
+        boolean isEarlyLeave = checkOutTimeOnly.isBefore(shiftEnd);
+        boolean wasLate = checkInTimeOnly.isAfter(getShiftStartTime());
+
+        int otMinutes = 0;
+        if (checkOutTimeOnly.isAfter(shiftEnd)) {
+            otMinutes = (int) ChronoUnit.MINUTES.between(shiftEnd, checkOutTimeOnly);
+        }
+
+        log.setOtMinutes(otMinutes);
+        log.setTotalWorkingMinutes((int) minutesWorked);
+
+        AttendanceStatus status;
+        if (wasLate && isEarlyLeave) status = AttendanceStatus.LATE_EARLY_LEAVE;
+        else if (wasLate) status = AttendanceStatus.LATE;
+        else if (isEarlyLeave) status = AttendanceStatus.EARLY_LEAVE;
+        else status = AttendanceStatus.FULL_TIME;
+
+        log.setAttendanceStatus(status);
+        AttendanceLog saved = attendanceLogRepository.save(log);
+
+        logger.info("CHECK-OUT THÀNH CÔNG | {} | Làm: {} phút | Trạng thái: {}",
+                user.getEmployeeCode(), minutesWorked, status.getDisplayName());
+
+        return AttendanceMapper.toResponseDTO(saved);
     }
 
     /**
@@ -443,50 +493,122 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "Failed to get shift time");
         }
     }
+    /**
+     * Gọi khi admin duyệt đơn nghỉ phép (cả ngày, đi muộn, về sớm, đột xuất...)
+     */
     @Override
     @Transactional
-    public void markAsLeave(String employeeCode, LocalDate leaveDate) {
-        logger.info("markAsLeave called for employee: {} on date: {}", employeeCode, leaveDate);
+    public void markAttendanceByLeaveType(String employeeCode, LocalDate date, LeaveType leaveType) {
+        Users user = usersRepository.findByLoginId(employeeCode)
+                .orElse(usersRepository.findByEmployeeCode(employeeCode)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy nhân viên")));
 
-        Users user = usersRepository.findByEmployeeCode(employeeCode)
-                .orElse(usersRepository.findByLoginId(employeeCode)
-                        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
-                                "Không tìm thấy nhân viên: " + employeeCode)));
+        // Xóa log cũ để tránh xung đột
+        attendanceLogRepository.deleteByUserAndWorkDate(user, date);
 
-        // Kiểm tra đã có log hôm đó chưa
-        Optional<AttendanceLog> existingLog = attendanceLogRepository
-                .findByUserAndWorkDate(user, leaveDate)
-                .stream()
-                .findFirst();
+        AttendanceLog log = new AttendanceLog();
+        log.setUser(user);
+        log.setWorkDate(date);
+        log.setCreatedAt(LocalDateTime.now());
+        log.setUpdatedAt(LocalDateTime.now());
 
-        if (existingLog.isPresent()) {
-            AttendanceLog log = existingLog.get();
-            if (log.getAttendanceStatus() == AttendanceStatus.LEAVE) {
-                logger.info("Đã được đánh dấu nghỉ phép trước đó. Bỏ qua.");
-                return;
+        switch (leaveType) {
+            case FULL_DAY, ANNUAL_LEAVE, SICK_LEAVE, EMERGENCY_LEAVE, UNPAID_LEAVE, MATERNITY_LEAVE, PATERNITY_LEAVE -> {
+                log.setAttendanceStatus(AttendanceStatus.LEAVE);
+                log.setCheckInTime(null);
+                log.setCheckOutTime(null);
+                log.setNote("Nghỉ phép: " + leaveType.getDisplayName());
             }
-
-            // Nếu đã có log (ví dụ: đã check-in rồi mới được duyệt nghỉ)
-            log.setAttendanceStatus(AttendanceStatus.LEAVE);
-            log.setCheckInTime(null);
-            log.setCheckOutTime(null);
-            log.setUpdatedAt(LocalDateTime.now());
-            attendanceLogRepository.save(log);
-
-            logger.info("Cập nhật log hiện có → trạng thái: LEAVE cho {}", employeeCode);
-        } else {
-            // Tạo mới log với trạng thái LEAVE
-            AttendanceLog leaveLog = new AttendanceLog();
-            leaveLog.setUser(user);
-            leaveLog.setWorkDate(leaveDate);
-            leaveLog.setAttendanceStatus(AttendanceStatus.LEAVE);
-            leaveLog.setCreatedAt(LocalDateTime.now());
-            leaveLog.setUpdatedAt(LocalDateTime.now());
-
-            attendanceLogRepository.save(leaveLog);
-            logger.info("Tạo mới log nghỉ phép cho {} ngày {}", employeeCode, leaveDate);
+            case LATE_ARRIVAL -> {
+                log.setAttendanceStatus(AttendanceStatus.ON_TIME);
+                log.setNote("Đi muộn có phép: " + leaveType.getDisplayName());
+            }
+            case HALF_DAY -> {
+                log.setAttendanceStatus(AttendanceStatus.ON_TIME);
+                log.setNote("Nghỉ nửa ngày: " + leaveType.getDisplayName());
+            }
+            default -> {
+                log.setAttendanceStatus(AttendanceStatus.LEAVE);
+                log.setNote("Nghỉ phép: " + leaveType.getDisplayName());
+            }
         }
+        attendanceLogRepository.save(log);
     }
+
+    @Override
+    @Transactional
+    public AttendanceResponseDTO manualOverrideAttendance(ManualOverrideDTO dto) {
+        Users user = usersRepository.findByLoginId(dto.employeeCode())
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy nhân viên"));
+
+        LocalDate date = LocalDate.parse(dto.date());
+
+        // SỬA TẠI ĐÂY: DÙNG findBy... trả về List → lấy phần tử đầu tiên hoặc tạo mới
+        AttendanceLog log = attendanceLogRepository.findByUserAndWorkDate(user, date)
+                .stream()
+                .findFirst()
+                .orElse(new AttendanceLog());
+
+        // Nếu là bản ghi mới → set các field bắt buộc
+        if (log.getAttendance_log_id() == null) {
+            log.setUser(user);
+            log.setWorkDate(date);
+            log.setCreatedAt(LocalDateTime.now());
+        }
+
+        // CẬP NHẬT THỜI GIAN
+        if (dto.checkInTime() != null && !dto.checkInTime().isBlank()) {
+            log.setCheckInTime(LocalDateTime.of(date, LocalTime.parse(dto.checkInTime())));
+        }
+        if (dto.checkOutTime() != null && !dto.checkOutTime().isBlank()) {
+            log.setCheckOutTime(LocalDateTime.of(date, LocalTime.parse(dto.checkOutTime())));
+        }
+
+        log.setAttendanceStatus(AttendanceStatus.valueOf(dto.status()));
+        log.setNote("Admin sửa tay: " + dto.reason());
+        log.setUpdatedAt(LocalDateTime.now());
+
+        // ĐÁNH DẤU ĐÃ BỊ OVERRIDE – BẮT BUỘC PHẢI CÓ FIELD NÀY TRONG ENTITY!
+        log.setOverridden(true);
+        log.setOfficialCheckInTime(log.getCheckInTime());
+        log.setOfficialCheckOutTime(log.getCheckOutTime());
+        log.setOfficialStatus(log.getAttendanceStatus());
+
+        // LƯU LOG OVERRIDE RIÊNG (minh bạch)
+        AttendanceOverride override = new AttendanceOverride();
+        override.setAttendanceLog(log);
+        override.setOverrideType(AttendanceOverrideType.MANUAL_ENTRY); // hoặc EXCUSE_LATE
+        override.setReason(dto.reason());
+        override.setAppliedBy("ADMIN"); // sau này lấy từ SecurityContext
+        override.setCreatedAt(LocalDateTime.now());
+
+        AttendanceLog savedLog = attendanceLogRepository.save(log);
+        attendanceOverrideRepository.save(override);
+
+        logger.warn("ADMIN SỬA TAY CHẤM CÔNG: {} | {} | {} | {}",
+                user.getEmployeeCode(), date, dto.status(), dto.reason());
+
+        return AttendanceMapper.toResponseDTO(savedLog);
+    }
+
+    @Override
+    public List<AttendanceResponseDTO> getTodaySummary() {
+        LocalDate today = LocalDate.now();
+        return attendanceLogRepository.findByWorkDate(today).stream()
+                .sorted(Comparator.comparing(l -> l.getUser().getEmployeeCode()))
+                .map(AttendanceMapper::toResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteAttendanceLogByUserAndDate(String employeeCode, LocalDate date) {
+        Users user = usersRepository.findByLoginId(employeeCode)
+                .orElse(usersRepository.findByEmployeeCode(employeeCode)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy nhân viên")));
+        attendanceLogRepository.deleteByUserAndWorkDate(user, date);
+    }
+
     /**
      * Get shift times from database
      */

@@ -82,5 +82,10 @@ public class Users {
     private String employeeCode;
     @Column(name = "hourly_rate", precision = 10, scale = 2, nullable = true)
     private BigDecimal hourlyRate;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_level_id")
+    private JobLevel jobLevel;            // Cấp bậc + lương khung lương
 
+    @Column(name = "negotiated_salary", precision = 15, scale = 2)
+    private BigDecimal negotiatedSalary;  // Lương thật sự (có thể khác khung)
 }

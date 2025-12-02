@@ -28,7 +28,7 @@ public class CustomUserDetailsImpl implements UserDetails {
         // Spring yêu cầu List<GrantedAuthority>
         return List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
     }
-
+    
     @Override
     //Trả về password đã mã hóa từ entity
     public String getPassword() {

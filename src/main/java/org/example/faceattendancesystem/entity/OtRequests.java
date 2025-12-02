@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.example.faceattendancesystem.enums.OtRequestStatus;
+import org.example.faceattendancesystem.enums.OtType;
 
 import java.time.LocalDateTime;
 
@@ -74,4 +75,8 @@ public class OtRequests {
 
     @Column(name = "deleted_by")
     private String deletedBy; // lưu employee_code hoặc email
+
+    @Column(name = "ot_type", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private OtType type;
 }

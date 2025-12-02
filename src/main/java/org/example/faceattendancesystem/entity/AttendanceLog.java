@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 @Table(name ="ATTENDANCE_LOG")// phải ghi khác tên so với class để tránh bị nhầm lẫn khi mà runtime
 @AllArgsConstructor // Tạo Constructor có tham số
 @NoArgsConstructor  // Tạo Constructor không có tham số
+
 public class AttendanceLog {
 
     /** 1.Nhóm về PK và FK*/
@@ -39,6 +40,9 @@ public class AttendanceLog {
     @Column(name = "ot_minutes")
     private Integer otMinutes;
 
+    @Column(name = "total_working_minutes", nullable = false)
+    private Integer totalWorkingMinutes = 0;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -50,8 +54,21 @@ public class AttendanceLog {
     @Enumerated(EnumType.STRING)
     @Column(name = "attendance_status", nullable = false)
     private AttendanceStatus attendanceStatus;
+    @Column(name = "note")
+    private String note;
+    // Thêm vào class AttendanceLog
+    @Column(name = "is_overridden", nullable = false)
+    private boolean isOverridden = false;
 
+    @Column(name = "official_check_in_time")
+    private LocalDateTime officialCheckInTime;
 
+    @Column(name = "official_check_out_time")
+    private LocalDateTime officialCheckOutTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "official_status")
+    private AttendanceStatus officialStatus;
 
 
 }
