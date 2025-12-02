@@ -28,13 +28,13 @@ except:
 class FaceRegistrationDialog:
     """Face registration with 5 angles and smart guidance"""
     
-    def __init__(self, main_app):
+    def __init__(self, main_app, employee_code):
         self.main_app = main_app
         self.api_client = main_app.api_client
         self.colors = main_app.colors
         self.ai_processor = main_app.ai_processor
         self.camera_manager = main_app.camera_manager
-        
+        self.employee_code = employee_code
         # 5 angles with English instructions
         self.angles = [
             ("Face forward", "👤 Look straight at camera", "#48cfa4"),
@@ -57,7 +57,7 @@ class FaceRegistrationDialog:
         self.countdown_active = False
         
         # State
-        self.employee_code = None
+        
         self.is_capturing = False
         self.last_instruction_time = 0
         
@@ -96,7 +96,10 @@ class FaceRegistrationDialog:
         self.dialog.grab_set()
         
         self.setup_ui()
-        self.ask_employee_code()
+        self.dialog.after(100, self.start_camera_loop)
+        
+        # ✅ Give first instruction
+        self.dialog.after(500, self.update_instruction)
     
     def setup_ui(self):
         """Setup UI"""
@@ -203,7 +206,7 @@ class FaceRegistrationDialog:
         
         self.employee_label = tk.Label(
             info_frame,
-            text="Code: Not set",
+            text=f"Code: {self.employee_code}",
             font=("Segoe UI", 10),
             bg=self.colors['bg_card_light'],
             fg=self.colors['text_secondary']
@@ -299,23 +302,6 @@ class FaceRegistrationDialog:
             pady=10
         ).pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=15)
     
-    def ask_employee_code(self):
-        """Ask for employee code"""
-        code = tk.simpledialog.askstring(
-            "Employee Code",
-            "Enter employee code:",
-            parent=self.dialog
-        )
-        
-        if not code:
-            self.dialog.destroy()
-            return
-        
-        self.employee_code = code.strip()
-        self.employee_label.config(text=f"Code: {self.employee_code}")
-        
-        self.update_instruction()
-        self.start_camera_loop()
     
     def update_instruction(self):
         """Update instruction for current angle"""
@@ -650,18 +636,37 @@ class FaceRegistrationDialog:
     def finalize_registration(self):
         """Combine and upload"""
         try:
+            # Average all embeddings
             combined_embedding = np.mean(self.captured_embeddings, axis=0)
             
+            # Normalize
             norm = np.linalg.norm(combined_embedding)
             if norm > 0:
                 combined_embedding = combined_embedding / norm
             
+            # Encode to base64
             face_vector_b64 = self.ai_processor.encode_vector_to_base64(combined_embedding)
             
             if not face_vector_b64:
                 messagebox.showerror("Error", "Cannot encode vector!")
                 return
             
+            print(f"\n🔄 Starting registration for: {self.employee_code}")
+            print(f"   Vector ready: {len(face_vector_b64)} chars")
+            
+            # GET TOKEN - CORRECT LOCATION
+            token = None
+            if hasattr(self.main_app, 'api_client'):
+                if hasattr(self.main_app.api_client, 'access_token'):
+                    token = self.main_app.api_client.access_token
+            
+            print(f"   Token available: {token is not None}")
+            
+            if not token:
+                messagebox.showerror("Error", "Admin token not found! Please login again.")
+                return
+            
+            # USE API CLIENT METHOD
             success = self.api_client.register_face_vector(
                 self.employee_code,
                 face_vector_b64
@@ -669,22 +674,24 @@ class FaceRegistrationDialog:
             
             if success:
                 self.speak("Registration successful")
-                
                 messagebox.showinfo(
                     "Success",
                     f"✓ Face registered successfully!\n\n"
                     f"Employee: {self.employee_code}\n"
                     f"Angles captured: 5\n"
-                    f"Accuracy: High\n\n"
-                    f"You can now use face recognition for attendance."
+                    f"You can now use face recognition."
                 )
                 self.dialog.destroy()
             else:
-                self.speak("Error. Upload failed")
-                messagebox.showerror("Error", "Cannot register on server!")
+                self.speak("Upload failed")
+                messagebox.showerror("Error", "Registration failed! Check logs for details.")
             
         except Exception as e:
+            print(f"❌ ERROR: {e}")
+            import traceback
+            traceback.print_exc()
             messagebox.showerror("Error", f"Registration failed: {e}")
+    
     
     def reset_capture(self):
         """Reset state"""

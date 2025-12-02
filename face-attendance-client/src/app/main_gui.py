@@ -4,7 +4,7 @@ import tkinter as tk
 import cv2
 import time
 from threading import Thread
-
+from tkinter import messagebox, simpledialog
 # Core imports
 from ai_processor import AIProcessor
 from api import APIClient
@@ -387,26 +387,71 @@ class FaceAttendanceGUI:
             fg=self.colors['text_secondary']
         )
     
-    def register_face(self):
-        """Register face - Admin only"""
-        if not self.admin_logged_in:
-            tk.messagebox.showwarning("Access Denied", "Admin login required!")
-            return
+   
+       
         
-        emp_code = tk.simpledialog.askstring("Register Face", "Enter Employee Code:")
-        if not emp_code:
-            return
+    def is_admin_logged_in(self):
         
-        if self.camera_manager.camera_running:
-            tk.messagebox.showwarning("Camera Busy", "Please stop current camera operation first!")
-            return
+        # Check multiple token locations
+        token = None
         
-        if self.camera_manager.selected_camera is None:
-            tk.messagebox.showwarning("No Camera", "Please detect cameras first!")
-            return
+        # Location 1: self.token
+        if hasattr(self, 'token') and self.token:
+            token = self.token
+            print(f"✓ Token found in: self.token")
+            return True
         
-        # Create and show face registration dialog
-        FaceRegistrationDialog(self)
+        # Location 2: api_client.access_token (CORRECT!)
+        if hasattr(self, 'api_client'):
+            if hasattr(self.api_client, 'access_token') and self.api_client.access_token:
+                token = self.api_client.access_token
+                print(f"✓ Token found in: api_client.access_token")
+                return True
+            
+            # Location 3: api_client.token (fallback)
+            if hasattr(self.api_client, 'token') and self.api_client.token:
+                token = self.api_client.token
+                print(f"✓ Token found in: api_client.token")
+                return True
+        
+        print(f"⚠️ No admin token found!")
+        return False
+
+    def register_face(self, employee_code=None):
+        """Register face for employee (Admin only)"""
+        try:
+            # Check admin login
+            if not self.is_admin_logged_in():
+                tk.messagebox.showerror(
+                    "Error",
+                    "Admin login required!\n\nPlease login as admin first."
+                )
+                return
+            
+            # Validate employee code
+            if not employee_code:
+                employee_code = tk.simpledialog.askstring(
+                    "Employee Code",
+                    "Enter employee code:",
+                    parent=self.root
+                )
+            
+            if not employee_code or not employee_code.strip():
+                return
+            
+            employee_code = employee_code.strip()
+            
+            print(f"📝 Opening face registration for: {employee_code}")
+            
+            # Open face registration dialog
+            from app.dialogs.face_registration import FaceRegistrationDialog
+            FaceRegistrationDialog(self, employee_code)
+            
+        except Exception as e:
+            print(f"❌ Register face error: {e}")
+            import traceback
+            traceback.print_exc()
+            tk.messagebox.showerror("Error", f"Failed to open registration: {e}")
     # ================== UTILITY METHODS ==================
     
     def on_closing(self):

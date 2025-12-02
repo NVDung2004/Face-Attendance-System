@@ -158,10 +158,12 @@ class LeftPanelComponent:
         ).pack(fill=ctk.X, padx=15, pady=5)
         
         # Register face
+        # Trong method setup_admin_section():
+
         self.create_button(
             admin_frame,
             "📸 Register Face",
-            self.main_app.register_face,
+            self.show_register_face_dialog,  # ← Thay đổi command
             self.colors['accent_blue']
         ).pack(fill=ctk.X, padx=15, pady=5)
         
@@ -193,7 +195,28 @@ class LeftPanelComponent:
             # Setup more admin buttons if not already setup
             if not self.more_admin_frame.winfo_children():
                 self.setup_more_admin_options()
-
+    def show_register_face_dialog(self):
+        """Show dialog to input employee code then register face"""
+        from tkinter import simpledialog
+        
+        employee_code = simpledialog.askstring(
+            "Employee Code",
+            "Enter employee code to register face:",
+            parent=self.main_app.root
+        )
+        
+        if not employee_code:
+            return
+        
+        employee_code = employee_code.strip()
+        
+        if not employee_code:
+            from tkinter import messagebox
+            messagebox.showwarning("Warning", "Employee code cannot be empty!")
+            return
+        
+        # Call register face with employee code
+        self.main_app.register_face(employee_code)
     def setup_more_admin_options(self):
         """Setup additional admin options"""
         admin_options = [

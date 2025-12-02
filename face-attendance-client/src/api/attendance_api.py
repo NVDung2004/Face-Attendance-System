@@ -112,60 +112,83 @@ class AttendanceAPI(BaseAPIClient):
     
     # ============ FACE REGISTRATION ============
     
-    def register_face_vector(self, employee_code, face_vector_b64, upper_face_vector_b64=None):
+    def register_face_vector(self, employee_code, face_vector_b64):
         """
         Register face vector for employee (Admin only)
         
         Args:
             employee_code (str): Employee code
-            face_vector_b64 (str): Base64 encoded full face vector (128D)
-            upper_face_vector_b64 (str): Base64 encoded upper face vector (for mask recognition)
+            face_vector_b64 (str): Base64 encoded face vector (128D float32)
         
         Returns:
             bool: Success or failure
         """
         try:
+            # CORRECT ENDPOINT
             url = f"{self.BASE_URL}/attendance/admin/register-face"
             
+            # CORRECT PAYLOAD KEYS (match FaceRegisterRequestDTO)
             payload = {
                 'employeeCode': employee_code,
-                'faceVector': face_vector_b64
+                'faceVectorBase64': face_vector_b64  # ← FIX: Was 'faceVector', should be 'faceVectorBase64'
             }
-            
-            # NEW: Add upper face vector if provided
-            if upper_face_vector_b64:
-                payload['upperFaceVector'] = upper_face_vector_b64
             
             headers = self._get_headers()
             
-            print(f"\n📤 Registering face vector for: {employee_code}")
-            print(f"   - Full face vector: {len(face_vector_b64)} chars")
-            if upper_face_vector_b64:
-                print(f"   - Upper face vector: {len(upper_face_vector_b64)} chars (mask-ready)")
+            print(f"\n{'='*70}")
+            print(f"📤 REGISTERING FACE VECTOR")
+            print(f"{'='*70}")
+            print(f"Employee Code: {employee_code}")
+            print(f"Vector Length: {len(face_vector_b64)} chars")
+            print(f"Endpoint: {url}")
+            print(f"Payload keys: {list(payload.keys())}")
+            
+            # Check token
+            if 'Authorization' in headers:
+                token_preview = headers['Authorization'][:70]
+                print(f"Authorization: {token_preview}...")
+            else:
+                print(f"⚠️ WARNING: No Authorization header!")
+            
+            print(f"{'='*70}\n")
             
             response = requests.post(url, json=payload, headers=headers, timeout=30)
             
-            if response.status_code == 200:
+            print(f"{'='*70}")
+            print(f"📥 SERVER RESPONSE")
+            print(f"{'='*70}")
+            print(f"Status Code: {response.status_code}")
+            print(f"Response Headers: {dict(response.headers)}")
+            print(f"Response Body: {response.text}")
+            print(f"{'='*70}\n")
+            
+            if response.status_code == 200 or response.status_code == 204:  # 204 No Content is success
                 print(f"✅ Face vector registered successfully!")
-                result = response.json()
-                
-                # Show mask support status
-                if result.get('hasMaskSupport'):
-                    print(f"   ✓ Mask recognition: ENABLED")
-                
                 return True
             
             elif response.status_code == 401:
                 print("❌ Unauthorized - Admin login required")
                 return False
             
+            elif response.status_code == 403:
+                print("❌ Forbidden - Insufficient permissions or invalid token")
+                return False
+            
             elif response.status_code == 404:
                 print(f"❌ Employee not found: {employee_code}")
                 return False
             
+            elif response.status_code == 400:
+                print(f"❌ Bad Request - Invalid data")
+                try:
+                    error_data = response.json()
+                    print(f"   Error details: {error_data}")
+                except:
+                    pass
+                return False
+            
             else:
                 print(f"❌ Registration failed: {response.status_code}")
-                print(f"   Response: {response.text}")
                 return False
         
         except requests.exceptions.Timeout:
