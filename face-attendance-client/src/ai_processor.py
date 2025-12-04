@@ -131,76 +131,141 @@ class AIProcessor:
             print(f"Hybrid detection error: {e}")
             return []
     
-    def get_embedding(self, face_image):
-        """Extract 128D face embedding using face_recognition"""
+    def get_embedding(self, face_image, extract_upper=False):
         try:
-            # Resize nếu quá lớn
-            max_size = 300
-            h, w = face_image.shape[:2]
-            if max(h, w) > max_size:
-                scale = max_size / max(h, w)
-                face_image = cv2.resize(face_image, (int(w*scale), int(h*scale)))
+            original_face = face_image.copy()
             
-            # Convert BGR to RGB
-            rgb = cv2.cvtColor(face_image, cv2.COLOR_BGR2RGB)
+            if extract_upper:
+                h, w = face_image.shape[:2]
+                # Cố gắng cắt 72% từ trên xuống
+                upper_h = int(h * 0.72)
+                face_image = face_image[0:upper_h, :]
+                
+                # Nếu vùng quá nhỏ → phóng to
+                if face_image.shape[0] < 110:
+                    face_image = cv2.resize(face_image, (170, 170), interpolation=cv2.INTER_CUBIC)
+                
+                print("Upper face embedding (mask-ready) - using 72% crop")
             
-            # Get 128D embedding
-            encodings = face_recognition.face_encodings(rgb, num_jitters=1)
+            # Resize chuẩn FaceNet/dlib
+            face_resized = cv2.resize(face_image, (160, 160))
+            face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
+            
+            encodings = face_recognition.face_encodings(face_rgb)
             
             if len(encodings) > 0:
                 embedding = encodings[0]
-                
-                # DEBUG: Print embedding info
-                print(f"🔍 Embedding dimensions: {len(embedding)}")
-                print(f"🔍 Embedding dtype: {embedding.dtype}")
-                
-                # VALIDATE: Must be exactly 128
-                if len(embedding) != 128:
-                    print(f"❌ Wrong embedding size: {len(embedding)}, expected 128")
-                    return None
-                
-                return embedding
+                if len(embedding) == 128:
+                    if extract_upper:
+                        print("Upper face embedding (mask-ready) SUCCESS")
+                    return embedding
             
-            print("❌ No face encoding found")
+            # FALLBACK: Nếu upper fail → dùng full face phóng to
+            if extract_upper:
+                print("Upper face failed → fallback to enlarged full face")
+                enlarged = cv2.resize(original_face, (180, 180))
+                enlarged_rgb = cv2.cvtColor(enlarged, cv2.COLOR_BGR2RGB)
+                fallback_encodings = face_recognition.face_encodings(enlarged_rgb)
+                if len(fallback_encodings) > 0 and len(fallback_encodings[0]) == 128:
+                    print("Fallback upper embedding SUCCESS")
+                    return fallback_encodings[0]
+            
+            print("No face encoding found")
             return None
             
         except Exception as e:
-            print(f"❌ Embedding error: {e}")
+            print(f"Embedding error: {e}")
             import traceback
             traceback.print_exc()
             return None
     
     def encode_vector_to_base64(self, embedding):
-        """Encode face vector to base64 string"""
+        """Encode face vector to base64 for Java backend (float32, little-endian)"""
         try:
             if embedding is None:
+                print(f"❌ Embedding is None!")
                 return None
             
-            # DEBUG: Print vector info
-            print(f"🔍 Vector dimensions: {len(embedding)}")
-            print(f"🔍 Vector dtype: {embedding.dtype}")
-            print(f"🔍 Vector shape: {embedding.shape}")
+            # Convert to numpy array if needed
+            if not isinstance(embedding, np.ndarray):
+                embedding = np.array(embedding, dtype=np.float64)
             
-            # Ensure float32
-            if embedding.dtype != np.float32:
-                embedding = embedding.astype(np.float32)
+            # DEBUG: Print input info
+            print(f"\n{'='*60}")
+            print(f"🔍 ENCODING DEBUG")
+            print(f"{'='*60}")
+            print(f"Input vector type: {type(embedding)}")
+            print(f"Input vector shape: {embedding.shape}")
+            print(f"Input vector dtype: {embedding.dtype}")
+            print(f"Input vector dimensions: {len(embedding)}")
             
-            # Convert to bytes
-            vector_bytes = embedding.tobytes()
+            # Validate shape
+            if embedding.ndim != 1 or len(embedding) != 128:
+                print(f"❌ Wrong vector shape: {embedding.shape} (expected: (128,))")
+                return None
             
-            # DEBUG: Print byte size
+            # CRITICAL: Convert to float32 (Java uses 4-byte float)
+            embedding_float32 = embedding.astype(np.float32)
+            
+            print(f"\nAfter conversion to float32:")
+            print(f"  - dtype: {embedding_float32.dtype}")
+            print(f"  - shape: {embedding_float32.shape}")
+            print(f"  - first 5 values: {embedding_float32[:5]}")
+            
+            # Convert to bytes (little-endian to match Java ByteOrder.LITTLE_ENDIAN)
+            # Method 1: Using tobytes() with explicit byte order
+            vector_bytes = embedding_float32.astype('<f4').tobytes()
+            
+            # Validate byte size
             expected_size = 128 * 4  # 128 floats × 4 bytes = 512 bytes
-            print(f"🔍 Byte size: {len(vector_bytes)} (expected: {expected_size})")
+            actual_size = len(vector_bytes)
             
-            if len(vector_bytes) != expected_size:
-                print(f"❌ Wrong byte size!")
+            print(f"\nByte conversion:")
+            print(f"  - Expected size: {expected_size} bytes")
+            print(f"  - Actual size: {actual_size} bytes")
+            print(f"  - First 20 bytes (hex): {vector_bytes[:20].hex()}")
+            
+            if actual_size != expected_size:
+                print(f"❌ Wrong byte size! Expected {expected_size}, got {actual_size}")
                 return None
             
             # Encode to base64
             b64_string = base64.b64encode(vector_bytes).decode('utf-8')
             
-            print(f"🔍 Base64 length: {len(b64_string)}")
-            print(f"🔍 Base64 preview: {b64_string[:50]}...")
+            print(f"\nBase64 encoding:")
+            print(f"  - Base64 length: {len(b64_string)} chars")
+            print(f"  - Expected base64 length: ~{(expected_size * 4 // 3)} chars")
+            print(f"  - Base64 preview: {b64_string[:100]}...")
+            
+            # CRITICAL: Test decode to verify correctness
+            print(f"\n🧪 Verification test:")
+            try:
+                # Decode back
+                test_bytes = base64.b64decode(b64_string)
+                print(f"  - Decoded bytes length: {len(test_bytes)}")
+                
+                # Convert back to float32 array
+                test_vector = np.frombuffer(test_bytes, dtype=np.float32)
+                print(f"  - Decoded vector shape: {test_vector.shape}")
+                print(f"  - Decoded first 5 values: {test_vector[:5]}")
+                
+                # Compare with original
+                is_match = np.allclose(embedding_float32, test_vector, rtol=1e-5)
+                print(f"  - Vectors match: {is_match}")
+                
+                if not is_match:
+                    print(f"❌ Verification failed! Decoded vector doesn't match original!")
+                    print(f"  Original: {embedding_float32[:5]}")
+                    print(f"  Decoded:  {test_vector[:5]}")
+                    return None
+                
+                print(f"✅ Verification passed!")
+                
+            except Exception as verify_error:
+                print(f"❌ Verification error: {verify_error}")
+                return None
+            
+            print(f"{'='*60}\n")
             
             return b64_string
             

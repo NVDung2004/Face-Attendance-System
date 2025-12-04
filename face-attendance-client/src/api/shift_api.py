@@ -44,10 +44,17 @@ class ShiftAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f"✗ HTTP Error: {error_msg}")
+            print(f"✗ Status Code: {e.response.status_code}")
+            print(f"✗ Response: {e.response.text}")
+            return False
+        except requests.exceptions.RequestException as e:
+            print(f"✗ Request Error: {e}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f"✗ Unexpected Error: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     def get_public_shift_time(self) -> Optional[Dict[str, Any]]:
