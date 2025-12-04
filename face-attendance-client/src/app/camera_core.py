@@ -451,22 +451,30 @@ class FaceProcessor:
         return result
 
     def process_face_auto(self, face_roi):
-        """Process face for attendance - KHÔNG THAY ĐỔI LOGIC HIỂN THỊ"""
+        """Process face for attendance - HỖ TRỢ MASK"""
         if self.is_processing:
             return None
 
         with self.processing_lock:
             self.is_processing = True
             try:
-                embedding = self.ai_processor.get_embedding(face_roi)
+                # ✅ THỬ FULL FACE TRƯỚC
+                embedding = self.ai_processor.get_embedding(face_roi, extract_upper=False)
+                
+                # ✅ NẾU KHÔNG ĐƯỢC → THỬ UPPER FACE (MASK)
                 if embedding is None:
+                    print("⚠️ Full face failed, trying upper face (mask mode)...")
+                    embedding = self.ai_processor.get_embedding(face_roi, extract_upper=True)
+                
+                if embedding is None:
+                    print("❌ Both full and upper face extraction failed")
                     return None
 
                 face_vector_b64 = self.ai_processor.encode_vector_to_base64(embedding)
                 if face_vector_b64 is None:
                     return None
 
-                # Call API
+                # Call API (backend sẽ tự check cả full + upper)
                 result = self.api_client.process_attendance(face_vector_b64=face_vector_b64)
                 if not result:
                     return None

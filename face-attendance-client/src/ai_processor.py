@@ -131,41 +131,50 @@ class AIProcessor:
             print(f"Hybrid detection error: {e}")
             return []
     
-    def get_embedding(self, face_image):
-        """Extract 128D face embedding using face_recognition"""
+    def get_embedding(self, face_image, extract_upper=False):
         try:
-            # Resize nếu quá lớn
-            max_size = 300
-            h, w = face_image.shape[:2]
-            if max(h, w) > max_size:
-                scale = max_size / max(h, w)
-                face_image = cv2.resize(face_image, (int(w*scale), int(h*scale)))
+            original_face = face_image.copy()
             
-            # Convert BGR to RGB
-            rgb = cv2.cvtColor(face_image, cv2.COLOR_BGR2RGB)
+            if extract_upper:
+                h, w = face_image.shape[:2]
+                # Cố gắng cắt 72% từ trên xuống
+                upper_h = int(h * 0.72)
+                face_image = face_image[0:upper_h, :]
+                
+                # Nếu vùng quá nhỏ → phóng to
+                if face_image.shape[0] < 110:
+                    face_image = cv2.resize(face_image, (170, 170), interpolation=cv2.INTER_CUBIC)
+                
+                print("Upper face embedding (mask-ready) - using 72% crop")
             
-            # Get 128D embedding
-            encodings = face_recognition.face_encodings(rgb, num_jitters=1)
+            # Resize chuẩn FaceNet/dlib
+            face_resized = cv2.resize(face_image, (160, 160))
+            face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
+            
+            encodings = face_recognition.face_encodings(face_rgb)
             
             if len(encodings) > 0:
                 embedding = encodings[0]
-                
-                # DEBUG: Print embedding info
-                print(f"🔍 Embedding dimensions: {len(embedding)}")
-                print(f"🔍 Embedding dtype: {embedding.dtype}")
-                
-                # VALIDATE: Must be exactly 128
-                if len(embedding) != 128:
-                    print(f"❌ Wrong embedding size: {len(embedding)}, expected 128")
-                    return None
-                
-                return embedding
+                if len(embedding) == 128:
+                    if extract_upper:
+                        print("Upper face embedding (mask-ready) SUCCESS")
+                    return embedding
             
-            print("❌ No face encoding found")
+            # FALLBACK: Nếu upper fail → dùng full face phóng to
+            if extract_upper:
+                print("Upper face failed → fallback to enlarged full face")
+                enlarged = cv2.resize(original_face, (180, 180))
+                enlarged_rgb = cv2.cvtColor(enlarged, cv2.COLOR_BGR2RGB)
+                fallback_encodings = face_recognition.face_encodings(enlarged_rgb)
+                if len(fallback_encodings) > 0 and len(fallback_encodings[0]) == 128:
+                    print("Fallback upper embedding SUCCESS")
+                    return fallback_encodings[0]
+            
+            print("No face encoding found")
             return None
             
         except Exception as e:
-            print(f"❌ Embedding error: {e}")
+            print(f"Embedding error: {e}")
             import traceback
             traceback.print_exc()
             return None
