@@ -72,7 +72,11 @@ public enum ErrorCode {
     LEAVE_REQUEST_PAST_DATE(1204, "Cannot request leave for past date", HttpStatus.BAD_REQUEST),
     LEAVE_REQUEST_INVALID_TYPE(1205, "Invalid leave type", HttpStatus.BAD_REQUEST),
     BAD_REQUEST(4000, "Bad request", HttpStatus.BAD_REQUEST),
-    NOT_FOUND(4001, "Resource not found", HttpStatus.NOT_FOUND);
+    NOT_FOUND(4001, "Resource not found", HttpStatus.NOT_FOUND),
+    INVALID_FACE_VECTOR(1301, "Invalid face vector", HttpStatus.BAD_REQUEST),
+    FACE_VECTOR_NOT_FOUND(1300, "Face vector not found", HttpStatus.NOT_FOUND);
+
+
 
 
     ErrorCode(int code, String message, HttpStatusCode statusCode) {

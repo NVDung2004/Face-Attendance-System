@@ -37,4 +37,6 @@ public interface AttendanceService {
     List<AttendanceResponseDTO> getTodaySummary();
 
     void deleteAttendanceLogByUserAndDate(String employeeCode, LocalDate date);
+
+    void registerFaceVectorWithMask(String employeeCode, String faceVectorBase64, String upperFaceVector);
 }
