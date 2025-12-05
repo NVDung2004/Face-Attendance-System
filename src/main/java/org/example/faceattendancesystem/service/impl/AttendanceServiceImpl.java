@@ -47,7 +47,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private static final double MIN_SIMILARITY_THRESHOLD = 0.62;
     private static final int EMBEDDING_SIZE = 128;
     private static final int MAX_CHECKIN_PER_DAY = 3;
-    private static final double MASK_SIMILARITY_THRESHOLD = 0.55;  // Lower threshold for mask recognition
+    private static final double MASK_SIMILARITY_THRESHOLD = 0.45;  // Lower threshold for mask recognition
 
     /**
      * Chuyển đổi byte[] thành float[]
@@ -126,10 +126,15 @@ public class AttendanceServiceImpl implements AttendanceService {
             // Try upper face (mask) if available
             if (Boolean.TRUE.equals(storedVector.getHasMaskSupport()) && storedVector.getUpperFaceVector() != null) {
                 float[] storedUpperFace = decodeVector(storedVector.getUpperFaceVector());
+                // Trong verifyFaceVector() - dòng ~137
                 if (storedUpperFace != null) {
                     double upperFaceSimilarity = calculateCosineSimilarity(newVector, storedUpperFace);
-                    if (upperFaceSimilarity > maxSimilarity) {
-                        maxSimilarity = upperFaceSimilarity;
+
+                    // ✅ BOOST UPPER FACE (vì chính xác hơn khi đeo mask)
+                    double adjustedUpperSimilarity = upperFaceSimilarity * 1.10;  // ← Tăng từ 1.05 → 1.10
+
+                    if (adjustedUpperSimilarity > maxSimilarity) {
+                        maxSimilarity = adjustedUpperSimilarity;
                         matchType = "upper face (mask)";
                     }
                 }

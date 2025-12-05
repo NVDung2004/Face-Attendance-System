@@ -60,7 +60,7 @@ public class OtRequestServiceImpl implements OtRequestService {
         entity.setReason(dto.getReason());
         entity.setStatus(OtRequestStatus.PENDING);
         entity.setCreatedAt(LocalDateTime.now());
-
+        entity.setType(dto.getType());
         OtRequests saved = otRequestsRepository.save(entity);
         log.info("Nhân viên {} đã gửi yêu cầu OT → duyệt bởi Admin {}",
                 requester.getFullName(), admin.getFullName());

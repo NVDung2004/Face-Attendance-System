@@ -3,6 +3,8 @@ package org.example.faceattendancesystem.dto;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.example.faceattendancesystem.enums.OtType;
+
 import java.time.LocalDateTime;
 
 @Getter
@@ -28,5 +30,6 @@ public class OtRequestCreateDTO {
     @NotNull(message = " Lí do không được để trống")
     private String reason;
 
-//    private String overrideReason; // ví dụ: "Lead đang nghỉ phép", "Công việc khẩn cấp", "Lead đã từ chối trước đó"
+    @NotNull(message = "Loại OT không được để trống")
+    private OtType type;
 }
