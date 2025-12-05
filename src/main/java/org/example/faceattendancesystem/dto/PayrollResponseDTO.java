@@ -32,4 +32,5 @@ public class PayrollResponseDTO {
     private String monthYear;                // "11/2025"
     private BigDecimal adjustmentAmount;   // Số tiền điều chỉnh (+/-)
     private String adjustmentReason;       // Lý do: "Thưởng KPI", "Phạt đi muộn", "Hoàn tiền xăng xe"
+
 }

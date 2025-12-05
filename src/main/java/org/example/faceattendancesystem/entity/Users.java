@@ -85,6 +85,17 @@ public class Users {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "job_level_id")
     private JobLevel jobLevel;            // Cấp bậc + lương khung lương
+    @Column(name = "current_adjustment_month")
+    private BigDecimal currentAdjustment = BigDecimal.ZERO;
+
+    @Column(name = "current_adjustment_reason")
+    private String currentAdjustmentReason;
+
+    @Column(name = "adjustment_month")
+    private Integer adjustmentMonth;
+
+    @Column(name = "adjustment_year")
+    private Integer adjustmentYear;
 
     @Column(name = "negotiated_salary", precision = 15, scale = 2)
     private BigDecimal negotiatedSalary;  // Lương thật sự (có thể khác khung)

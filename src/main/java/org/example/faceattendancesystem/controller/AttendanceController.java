@@ -27,10 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/attendance")
@@ -68,11 +65,27 @@ public class AttendanceController {
      */
     @PostMapping("/admin/register-face")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> registerFace(@Valid @RequestBody FaceRegisterRequestDTO request) {
+    public ResponseEntity<Map<String, Object>> registerFace(@Valid @RequestBody FaceRegisterRequestDTO request) {
         try {
-            attendanceService.registerFaceVector(request.getEmployeeCode(), request.getFaceVectorBase64());
-            logger.info("✓ Face registered for: {}", request.getEmployeeCode());
-            return ResponseEntity.noContent().build();
+            // Register face with mask support
+            attendanceService.registerFaceVectorWithMask(
+                    request.getEmployeeCode(),
+                    request.getFaceVectorBase64(),
+                    request.getUpperFaceVector()  // ← NEW
+            );
+
+            boolean hasMaskSupport = request.getUpperFaceVector() != null
+                    && !request.getUpperFaceVector().isEmpty();
+
+            logger.info("✓ Face registered for: {} (mask support: {})",
+                    request.getEmployeeCode(), hasMaskSupport);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("hasMaskSupport", hasMaskSupport);
+
+            return ResponseEntity.ok(response);
+
         } catch (BusinessException e) {
             logger.error("Face registration failed: {}", e.getMessage());
             throw e;

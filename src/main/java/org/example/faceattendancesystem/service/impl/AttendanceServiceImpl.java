@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.example.faceattendancesystem.enums.LeaveStatus;  // ✅ Thêm
-import org.example.faceattendancesystem.enums.LeaveType;    // ✅ Thêm
+import org.example.faceattendancesystem.enums.LeaveType;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.LocalDate;
@@ -41,11 +41,13 @@ public class AttendanceServiceImpl implements AttendanceService {
     private AttendanceLogRepository attendanceLogRepository;
     @Autowired
     private LeaveRequestRepository leaveRequestRepository;
-  @Autowired
-  private  AttendanceOverrideRepository attendanceOverrideRepository;
+    @Autowired
+    private AttendanceOverrideRepository attendanceOverrideRepository;
+
     private static final double MIN_SIMILARITY_THRESHOLD = 0.62;
     private static final int EMBEDDING_SIZE = 128;
     private static final int MAX_CHECKIN_PER_DAY = 3;
+    private static final double MASK_SIMILARITY_THRESHOLD = 0.45;  // Lower threshold for mask recognition
 
     /**
      * Chuyển đổi byte[] thành float[]
@@ -92,7 +94,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     /**
-     * Xác thực khuôn mặt
+     * Xác thực khuôn mặt - HỖ TRỢ MASK
      */
     private boolean verifyFaceVector(Users user, byte[] newFaceVectorBytes) {
         float[] newVector = decodeVector(newFaceVectorBytes);
@@ -108,22 +110,48 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         double maxSimilarity = 0.0;
-        for (FaceVector storedVector : storedVectors) {
-            float[] storedVectorFloat = decodeVector(storedVector.getFacevector());
-            if (storedVectorFloat == null) continue;
+        String matchType = "none";
 
-            double similarity = calculateCosineSimilarity(newVector, storedVectorFloat);
-            maxSimilarity = Math.max(maxSimilarity, similarity);
+        for (FaceVector storedVector : storedVectors) {
+            // Try full face match first
+            float[] storedFullFace = decodeVector(storedVector.getFacevector());
+            if (storedFullFace != null) {
+                double fullFaceSimilarity = calculateCosineSimilarity(newVector, storedFullFace);
+                if (fullFaceSimilarity > maxSimilarity) {
+                    maxSimilarity = fullFaceSimilarity;
+                    matchType = "full face";
+                }
+            }
+
+            // Try upper face (mask) if available
+            if (Boolean.TRUE.equals(storedVector.getHasMaskSupport()) && storedVector.getUpperFaceVector() != null) {
+                float[] storedUpperFace = decodeVector(storedVector.getUpperFaceVector());
+                // Trong verifyFaceVector() - dòng ~137
+                if (storedUpperFace != null) {
+                    double upperFaceSimilarity = calculateCosineSimilarity(newVector, storedUpperFace);
+
+                    // ✅ BOOST UPPER FACE (vì chính xác hơn khi đeo mask)
+                    double adjustedUpperSimilarity = upperFaceSimilarity * 1.10;  // ← Tăng từ 1.05 → 1.10
+
+                    if (adjustedUpperSimilarity > maxSimilarity) {
+                        maxSimilarity = adjustedUpperSimilarity;
+                        matchType = "upper face (mask)";
+                    }
+                }
+            }
         }
 
-        logger.info("Face verification for {}: similarity = {}",
-                user.getEmployeeCode(), String.format("%.4f", maxSimilarity));
+        // Use lower threshold for mask recognition
+        double threshold = matchType.contains("mask") ? MASK_SIMILARITY_THRESHOLD : MIN_SIMILARITY_THRESHOLD;
 
-        return maxSimilarity >= MIN_SIMILARITY_THRESHOLD;
+        logger.info("Face verification for {}: similarity = {:.4f} (type: {}, threshold: {:.4f})",
+                user.getEmployeeCode(), maxSimilarity, matchType, threshold);
+
+        return maxSimilarity >= threshold;
     }
 
     /**
-     * Auto-detect user từ face vector
+     * Auto-detect user từ face vector - HỖ TRỢ MASK
      */
     private Users findUserByFaceVector(byte[] inputFaceVectorBytes) {
         float[] inputVector = decodeVector(inputFaceVectorBytes);
@@ -138,36 +166,57 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         double maxSimilarity = 0.0;
         Users matchedUser = null;
+        String matchType = "none";
 
         for (FaceVector storedVector : allVectors) {
-            float[] storedVectorFloat = decodeVector(storedVector.getFacevector());
-            if (storedVectorFloat == null) continue;
+            // Try full face
+            float[] storedFullFace = decodeVector(storedVector.getFacevector());
+            if (storedFullFace != null) {
+                double fullFaceSimilarity = calculateCosineSimilarity(inputVector, storedFullFace);
 
-            double similarity = calculateCosineSimilarity(inputVector, storedVectorFloat);
+                logger.debug("Similarity check - Employee: {} | Full face: {:.4f}",
+                        storedVector.getUsers().getEmployeeCode(), fullFaceSimilarity);
 
-            logger.debug("Similarity check - Employee: {} | Score: {}",
-                    storedVector.getUsers().getEmployeeCode(),
-                    String.format("%.4f", similarity));
+                if (fullFaceSimilarity > maxSimilarity) {
+                    maxSimilarity = fullFaceSimilarity;
+                    matchedUser = storedVector.getUsers();
+                    matchType = "full face";
+                }
+            }
 
-            if (similarity > maxSimilarity) {
-                maxSimilarity = similarity;
-                matchedUser = storedVector.getUsers();
+            // Try upper face (mask)
+            if (Boolean.TRUE.equals(storedVector.getHasMaskSupport()) && storedVector.getUpperFaceVector() != null) {
+                float[] storedUpperFace = decodeVector(storedVector.getUpperFaceVector());
+                if (storedUpperFace != null) {
+                    double upperFaceSimilarity = calculateCosineSimilarity(inputVector, storedUpperFace);
+
+                    logger.debug("Similarity check - Employee: {} | Upper face (mask): {:.4f}",
+                            storedVector.getUsers().getEmployeeCode(), upperFaceSimilarity);
+
+                    if (upperFaceSimilarity > maxSimilarity) {
+                        maxSimilarity = upperFaceSimilarity;
+                        matchedUser = storedVector.getUsers();
+                        matchType = "upper face (mask)";
+                    }
+                }
             }
         }
 
+        // Use appropriate threshold
+        double threshold = matchType.contains("mask") ? MASK_SIMILARITY_THRESHOLD : MIN_SIMILARITY_THRESHOLD;
         double confidencePercent = maxSimilarity * 100;
-        logger.info("Auto-detect result - Max Similarity: {} (Threshold: {})",
-                String.format("%.2f%%", confidencePercent),
-                String.format("%.2f%%", MIN_SIMILARITY_THRESHOLD * 100));
 
-        if (maxSimilarity >= MIN_SIMILARITY_THRESHOLD && matchedUser != null) {
-            logger.info("✓ Face matched: {} (Confidence: {}%)",
-                    matchedUser.getEmployeeCode(), (int) confidencePercent);
+        logger.info("Auto-detect result - Max Similarity: {:.2f}% (Type: {}, Threshold: {:.2f}%)",
+                confidencePercent, matchType, threshold * 100);
+
+        if (maxSimilarity >= threshold && matchedUser != null) {
+            logger.info("✓ Face matched: {} (Confidence: {}%, Type: {})",
+                    matchedUser.getEmployeeCode(), (int) confidencePercent, matchType);
             return matchedUser;
         } else {
             throw new BusinessException(ErrorCode.INVALID_INPUT,
                     String.format("Employee not found. Similarity: %.2f%% (Threshold: %.2f%%)",
-                            confidencePercent, MIN_SIMILARITY_THRESHOLD * 100));
+                            confidencePercent, threshold * 100));
         }
     }
 
@@ -180,7 +229,6 @@ public class AttendanceServiceImpl implements AttendanceService {
         LocalDateTime currentTime = LocalDateTime.now();
         LocalDate today = currentTime.toLocalDate();
 
-        // Decode face vector
         byte[] faceVectorBytes;
         try {
             faceVectorBytes = Base64.getDecoder().decode(request.getFaceVectorBase64());
@@ -190,8 +238,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         Users user;
 
-        // Nếu có truyền employeeCode (manual mode) → verify face
-        // Nếu có employeeCode (manual mode)
         if (request.getEmployeeCode() != null && !request.getEmployeeCode().isBlank()) {
             user = usersRepository.findByLoginId(request.getEmployeeCode())
                     .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED,
@@ -201,30 +247,19 @@ public class AttendanceServiceImpl implements AttendanceService {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "Xác thực khuôn mặt thất bại");
             }
         } else {
-            // Auto mode
             user = findUserByFaceVector(faceVectorBytes);
         }
 
-
-        // TÌM BẢN GHI HÔM NAY (có hoặc không có check-out)
         List<AttendanceLog> logs = attendanceLogRepository.findByUserAndWorkDate(user, today);
         AttendanceLog todayLog = logs.isEmpty() ? null : logs.get(0);
 
-
-        // SIÊU QUAN TRỌNG: NẾU ADMIN ĐÃ SỬA TAY → KHÓA CHẾT, KHÔNG CHO QUÉT MẶT LẦN 2!
         if (todayLog != null && Boolean.TRUE.equals(todayLog.isOverridden())) {
-            logger.info("BLOCKED ATTENDANCE: {} đã được Admin sửa tay bởi Admin → Không cho phép quét mặt thêm!",
+            logger.info("BLOCKED ATTENDANCE: {} đã được Admin sửa tay → Không cho phép quét mặt thêm!",
                     user.getEmployeeCode());
-
-            // Chỉ cập nhật thời gian truy cập cuối (tùy chọn)
             todayLog.setUpdatedAt(currentTime);
             attendanceLogRepository.save(todayLog);
-
-            // Trả về dữ liệu chính thức của Admin
             return AttendanceMapper.toResponseDTO(todayLog);
         }
-
-        // === BÌNH THƯỜNG: CHƯA BỊ OVERRIDE → xử lý check-in/check-out như cũ ===
 
         Optional<AttendanceLog> ongoingLog = attendanceLogRepository
                 .findByUserAndWorkDateAndCheckOutTimeIsNull(user, today);
@@ -237,24 +272,13 @@ public class AttendanceServiceImpl implements AttendanceService {
         logger.info("Chưa có log hôm nay → Tạo CHECK-IN mới cho {}", user.getEmployeeCode());
         return processCheckIn(user, currentTime);
     }
-    /**
-     * Logic Check-in
-     */
-    /**
-     * - Chống check-in nhiều lần trong ngày
-     * - Tự động phát hiện ON_TIME / LATE
-     * - Hỗ trợ admin đã set sẵn (không ghi đè)
-     * - Ghi log rõ ràng
-     */
+
     private AttendanceResponseDTO processCheckIn(Users user, LocalDateTime checkInTime) {
         LocalDate today = checkInTime.toLocalDate();
         LocalTime checkInTimeOnly = checkInTime.toLocalTime();
         LocalTime shiftStart = getShiftStartTime();
 
-        // BƯỚC 1: KIỂM TRA XEM ADMIN ĐÃ SET SẴN HÔM NAY CHƯA?
-        List<AttendanceLog> adminSetLogs = attendanceLogRepository
-                .findByUserAndWorkDate(user, today);
-
+        List<AttendanceLog> adminSetLogs = attendanceLogRepository.findByUserAndWorkDate(user, today);
         if (!adminSetLogs.isEmpty()) {
             AttendanceLog adminLog = adminSetLogs.get(0);
             logger.info("ADMIN ĐÃ SET SẴN CHO {} NGÀY {} → KHÔNG GHI ĐÈ!",
@@ -262,27 +286,21 @@ public class AttendanceServiceImpl implements AttendanceService {
             return AttendanceMapper.toResponseDTO(adminLog);
         }
 
-        // BƯỚC 2: KIỂM TRA ĐÃ CHECK-IN HÔM NAY CHƯA?
         Optional<AttendanceLog> existingLog = attendanceLogRepository
                 .findByUserAndWorkDateAndCheckOutTimeIsNull(user, today);
 
         if (existingLog.isPresent()) {
-            // ĐÃ CHECK-IN RỒI → TRẢ VỀ LOG CŨ (không tạo mới)
             AttendanceLog log = existingLog.get();
             logger.info("ĐÃ CHECK-IN TRƯỚC ĐÓ {} → KHÔNG TẠO MỚI", checkInTimeOnly);
             return AttendanceMapper.toResponseDTO(log);
         }
 
-        // BƯỚC 3: KIỂM TRA GIỚI HẠN CHECK-IN (TỐI ĐA 3 LẦN/NGÀY)
-        long todayCheckIns = attendanceLogRepository
-                .findByUserAndWorkDate(user, today).size();
-
+        long todayCheckIns = attendanceLogRepository.findByUserAndWorkDate(user, today).size();
         if (todayCheckIns >= MAX_CHECKIN_PER_DAY) {
             throw new BusinessException(ErrorCode.INVALID_INPUT,
                     "Đã đạt giới hạn check-in hôm nay (" + MAX_CHECKIN_PER_DAY + " lần)");
         }
 
-        // BƯỚC 4: TẠO LOG MỚI
         AttendanceLog newLog = new AttendanceLog();
         newLog.setUser(user);
         newLog.setWorkDate(today);
@@ -290,20 +308,13 @@ public class AttendanceServiceImpl implements AttendanceService {
         newLog.setCreatedAt(LocalDateTime.now());
         newLog.setUpdatedAt(LocalDateTime.now());
         newLog.setOtMinutes(0);
-        newLog.setTotalWorkingMinutes(0); // sẽ cập nhật khi check-out
+        newLog.setTotalWorkingMinutes(0);
 
-        // BƯỚC 5: XÁC ĐỊNH TRẠNG THÁI CHECK-IN
         boolean isLate = checkInTimeOnly.isAfter(shiftStart);
+        newLog.setAttendanceStatus(isLate ? AttendanceStatus.LATE : AttendanceStatus.ON_TIME);
 
-        if (isLate) {
-            newLog.setAttendanceStatus(AttendanceStatus.LATE);
-            logger.info("CHECK-IN MUỘN | {} | Giờ vào: {} | Ca bắt đầu: {}",
-                    user.getEmployeeCode(), checkInTimeOnly, shiftStart);
-        } else {
-            newLog.setAttendanceStatus(AttendanceStatus.ON_TIME);
-            logger.info("CHECK-IN ĐÚNG GIỜ | {} | Giờ vào: {} | Ca bắt đầu: {}",
-                    user.getEmployeeCode(), checkInTimeOnly, shiftStart);
-        }
+        logger.info("CHECK-IN {} | {} | Giờ vào: {} | Ca bắt đầu: {}",
+                isLate ? "MUỘN" : "ĐÚNG GIỜ", user.getEmployeeCode(), checkInTimeOnly, shiftStart);
 
         AttendanceLog savedLog = attendanceLogRepository.save(newLog);
 
@@ -314,19 +325,12 @@ public class AttendanceServiceImpl implements AttendanceService {
         return AttendanceMapper.toResponseDTO(savedLog);
     }
 
-    /**
-     * Logic Check-out
-     */
-    /**
-     * CHECK-OUT HOÀN HẢO 2025 – CHỐNG CHECK-OUT NHẦM KHI RA KHỎI CAMERA 2 GIÂY
-     */
     private AttendanceResponseDTO processCheckOut(Users user, AttendanceLog log, LocalDateTime checkOutTime) {
-        // CHỐNG CHECK-OUT NHẦM – PHẢI ĐẶT Ở ĐẦU!
         long minutesWorked = ChronoUnit.MINUTES.between(log.getCheckInTime(), checkOutTime);
         if (minutesWorked < 10) {
-            logger.info("BỎ QUA check-out nhầm – {} chỉ làm {} phút {} giây",
-                    user.getEmployeeCode(), minutesWorked, (checkOutTime.getSecond() - log.getCheckInTime().getSecond()));
-            return AttendanceMapper.toResponseDTO(log); // Trả về log cũ, không lưu gì cả
+            logger.info("BỎ QUA check-out nhầm – {} chỉ làm {} phút",
+                    user.getEmployeeCode(), minutesWorked);
+            return AttendanceMapper.toResponseDTO(log);
         }
 
         log.setCheckOutTime(checkOutTime);
@@ -362,9 +366,6 @@ public class AttendanceServiceImpl implements AttendanceService {
         return AttendanceMapper.toResponseDTO(saved);
     }
 
-    /**
-     * Register face vector
-     */
     @Override
     public void registerFaceVector(String employeeCode, String faceVectorBase64) {
         Users user = usersRepository.findByLoginId(employeeCode)
@@ -404,6 +405,66 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     @Override
+    @Transactional
+    public void registerFaceVectorWithMask(String employeeCode, String faceVectorBase64, String upperFaceVector) {
+        Users user = usersRepository.findByLoginId(employeeCode)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.USER_NOT_EXISTED,
+                        "Employee not found: " + employeeCode
+                ));
+
+        byte[] vectorBytes;
+        try {
+            vectorBytes = Base64.getDecoder().decode(faceVectorBase64);
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "Invalid Base64 face vector");
+        }
+
+        if (vectorBytes.length != EMBEDDING_SIZE * 4) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    String.format("Invalid vector size. Expected %d bytes, got %d bytes",
+                            EMBEDDING_SIZE * 4, vectorBytes.length));
+        }
+
+        byte[] upperVectorBytes = null;
+        boolean hasMaskSupport = false;
+
+        if (upperFaceVector != null && !upperFaceVector.trim().isEmpty()) {
+            try {
+                upperVectorBytes = Base64.getDecoder().decode(upperFaceVector);
+                if (upperVectorBytes.length == EMBEDDING_SIZE * 4) {
+                    hasMaskSupport = true;
+                    logger.info("Upper face vector validated: {} bytes", upperVectorBytes.length);
+                } else {
+                    logger.warn("Upper face vector has invalid size: {}, ignoring", upperVectorBytes.length);
+                    upperVectorBytes = null;
+                }
+            } catch (Exception e) {
+                logger.warn("Failed to decode upper face vector: {}", e.getMessage());
+            }
+        }
+
+        List<FaceVector> existingVectors = faceVectorRepository.findAllByUsers(user);
+        if (!existingVectors.isEmpty()) {
+            faceVectorRepository.deleteAll(existingVectors);
+            logger.info("Deleted {} old face vector(s) for user: {}",
+                    existingVectors.size(), employeeCode);
+        }
+
+        FaceVector faceVector = new FaceVector();
+        faceVector.setUsers(user);
+        faceVector.setFacevector(vectorBytes);
+        faceVector.setUpperFaceVector(upperVectorBytes);
+        faceVector.setHasMaskSupport(hasMaskSupport);
+        faceVector.setCreated_at(LocalDateTime.now());
+
+        faceVectorRepository.save(faceVector);
+
+        logger.info("✓ Face vector registered for employee: {} (mask support: {})",
+                employeeCode, hasMaskSupport);
+    }
+
+    @Override
     public List<AttendanceLog> getAllAttendanceLogs() {
         return attendanceLogRepository.findAll();
     }
@@ -415,9 +476,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                         "Employee not found: " + employeeCode));
         return attendanceLogRepository.findAllByUser(user);
     }
-    /**
-     * Set global shift time
-     */
+
     @Override
     public boolean setGlobalShiftTime(String startTime, String endTime) {
         logger.info("=== AttendanceServiceImpl.setGlobalShiftTime ===");
@@ -425,21 +484,18 @@ public class AttendanceServiceImpl implements AttendanceService {
         logger.info("End time: {}", endTime);
 
         try {
-            // Parse time strings to validate format
             LocalTime startLocalTime = LocalTime.parse(startTime);
             LocalTime endLocalTime = LocalTime.parse(endTime);
 
             logger.info("Parsed start time: {}", startLocalTime);
             logger.info("Parsed end time: {}", endLocalTime);
 
-            // Find existing shift config or create new
             ShiftConfig shiftConfig = shiftConfigRepository.findByShiftName("Morning")
                     .orElse(new ShiftConfig());
 
             logger.info("Found existing config: {}", shiftConfig.getId() != null);
 
-            // Set values
-            shiftConfig.setShiftName("Morning"); // Ensure shift name is set
+            shiftConfig.setShiftName("Morning");
             shiftConfig.setStartTime(startLocalTime);
             shiftConfig.setEndTime(endLocalTime);
             shiftConfig.setUpdatedAt(LocalDateTime.now());
@@ -448,7 +504,6 @@ public class AttendanceServiceImpl implements AttendanceService {
                 shiftConfig.setCreatedAt(LocalDateTime.now());
             }
 
-            // Save to database
             ShiftConfig saved = shiftConfigRepository.save(shiftConfig);
             logger.info("Saved shift config ID: {}", saved.getId());
             logger.info("Saved start time: {}", saved.getStartTime());
@@ -462,9 +517,6 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
     }
 
-    /**
-     * Get current shift time
-     */
     @Override
     public Map<String, String> getCurrentShiftTime() {
         try {
@@ -479,7 +531,6 @@ public class AttendanceServiceImpl implements AttendanceService {
                         "updatedAt", config.getUpdatedAt().toString()
                 );
             } else {
-                // Return default values
                 return Map.of(
                         "startTime", "08:00",
                         "endTime", "17:00",
@@ -493,9 +544,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "Failed to get shift time");
         }
     }
-    /**
-     * Gọi khi admin duyệt đơn nghỉ phép (cả ngày, đi muộn, về sớm, đột xuất...)
-     */
+
     @Override
     @Transactional
     public void markAttendanceByLeaveType(String employeeCode, LocalDate date, LeaveType leaveType) {
@@ -503,7 +552,6 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .orElse(usersRepository.findByEmployeeCode(employeeCode)
                         .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_EXISTED, "Không tìm thấy nhân viên")));
 
-        // Xóa log cũ để tránh xung đột
         attendanceLogRepository.deleteByUserAndWorkDate(user, date);
 
         AttendanceLog log = new AttendanceLog();
@@ -543,20 +591,17 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         LocalDate date = LocalDate.parse(dto.date());
 
-        // SỬA TẠI ĐÂY: DÙNG findBy... trả về List → lấy phần tử đầu tiên hoặc tạo mới
         AttendanceLog log = attendanceLogRepository.findByUserAndWorkDate(user, date)
                 .stream()
                 .findFirst()
                 .orElse(new AttendanceLog());
 
-        // Nếu là bản ghi mới → set các field bắt buộc
         if (log.getAttendance_log_id() == null) {
             log.setUser(user);
             log.setWorkDate(date);
             log.setCreatedAt(LocalDateTime.now());
         }
 
-        // CẬP NHẬT THỜI GIAN
         if (dto.checkInTime() != null && !dto.checkInTime().isBlank()) {
             log.setCheckInTime(LocalDateTime.of(date, LocalTime.parse(dto.checkInTime())));
         }
@@ -568,18 +613,16 @@ public class AttendanceServiceImpl implements AttendanceService {
         log.setNote("Admin sửa tay: " + dto.reason());
         log.setUpdatedAt(LocalDateTime.now());
 
-        // ĐÁNH DẤU ĐÃ BỊ OVERRIDE – BẮT BUỘC PHẢI CÓ FIELD NÀY TRONG ENTITY!
         log.setOverridden(true);
         log.setOfficialCheckInTime(log.getCheckInTime());
         log.setOfficialCheckOutTime(log.getCheckOutTime());
         log.setOfficialStatus(log.getAttendanceStatus());
 
-        // LƯU LOG OVERRIDE RIÊNG (minh bạch)
         AttendanceOverride override = new AttendanceOverride();
         override.setAttendanceLog(log);
-        override.setOverrideType(AttendanceOverrideType.MANUAL_ENTRY); // hoặc EXCUSE_LATE
+        override.setOverrideType(AttendanceOverrideType.MANUAL_ENTRY);
         override.setReason(dto.reason());
-        override.setAppliedBy("ADMIN"); // sau này lấy từ SecurityContext
+        override.setAppliedBy("ADMIN");
         override.setCreatedAt(LocalDateTime.now());
 
         AttendanceLog savedLog = attendanceLogRepository.save(log);
@@ -609,9 +652,6 @@ public class AttendanceServiceImpl implements AttendanceService {
         attendanceLogRepository.deleteByUserAndWorkDate(user, date);
     }
 
-    /**
-     * Get shift times from database
-     */
     private LocalTime getShiftStartTime() {
         return shiftConfigRepository.findByShiftName("Morning")
                 .map(ShiftConfig::getStartTime)

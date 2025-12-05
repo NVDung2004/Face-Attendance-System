@@ -18,4 +18,7 @@ public interface FaceVectorRepository extends JpaRepository<FaceVector, Long> {
     List<FaceVector> findAllWithUser();
     // Kiểm tra xem User này đã có vector nào được lưu chưa
     boolean existsByUsers(Users users);
+    void deleteByUsers(Users users);
+    Optional<FaceVector> findByUsersAndHasMaskSupportTrue(Users user);
+
 }

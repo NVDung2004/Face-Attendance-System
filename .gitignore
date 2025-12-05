@@ -249,3 +249,4 @@ captured_faces/
 
 # Temporary face vectors
 temp_vectors/
+target/
