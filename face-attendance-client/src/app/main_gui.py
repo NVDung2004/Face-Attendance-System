@@ -8,7 +8,6 @@ from tkinter import messagebox, simpledialog
 # Core imports
 from ai_processor import AIProcessor
 from api import APIClient
-
 # App modules
 from .constants import AppColors, AppConfig
 from .utils import UIHelpers, AudioManager
@@ -18,7 +17,7 @@ from .camera_core import CameraManager, FaceProcessor
 from .components import HeaderComponent, LeftPanelComponent, CameraPanelComponent, UserInfoPanelComponent
 
 # Dialogs
-from .dialogs import AuthDialogs, AdminDialogs, EmployeeDialogs, LeaveDialogs, FaceRegistrationDialog, OtDialogs
+from .dialogs import AuthDialogs, AdminDialogs, EmployeeDialogs, LeaveDialogs, FaceRegistrationDialog, OtDialogs,DepartmentDialog
 
 class FaceAttendanceGUI:
     """Main Face Attendance GUI application"""
@@ -235,31 +234,50 @@ class FaceAttendanceGUI:
     # ================== PAYROLL & MANAGEMENT ==================
     
     def view_my_salary(self):
-        """Employee: View my salary"""
+        """View my salary - Employee feature"""
+        if not self.api_client.is_authenticated():
+            messagebox.showwarning("Warning", "Please login first!")
+            return
+
         try:
-            salary = self.api_client.get_my_salary()
-            if salary:
-                msg = f"Employee: {salary.get('fullName')}\n"
-                msg += f"Base Salary: {salary.get('baseSalary'):,} VND\n"
-                msg += f"Total Salary: {salary.get('totalSalary'):,} VND"
-                tk.messagebox.showinfo("My Salary", msg)
+            print("Fetching salary data...")
+            
+            # ✅ GỌI TRỰC TIẾP
+            data = self.api_client.get_my_salary()
+            
+            if not data:
+                messagebox.showinfo("No Data", "No salary data for this month yet.")
+                return
+
+            # ✅ FIX IMPORT PATH (salary_diaglog NOT salary_dialog)
+            from app.dialogs.salary_diaglog import SalaryViewDialog
+            SalaryViewDialog(self, data)
+
         except Exception as e:
-            tk.messagebox.showerror("Error", f"Failed to load salary: {e}")
+            import traceback
+            traceback.print_exc()
+            messagebox.showerror("Error", f"Failed to load salary:\n{e}")
     
     def manage_payroll(self):
         """Admin: Manage payroll"""
+        if not self.is_admin_logged_in():
+            messagebox.showwarning("Warning", "Admin login required!")
+            return
+        
         try:
-            payroll = self.api_client.get_all_payroll()
-            if payroll:
-                msg = f"Found {len(payroll)} payroll records"
-                tk.messagebox.showinfo("Payroll", msg)
+            from app.dialogs.admin_payroll_dialog import AdminPayrollDialog
+            AdminPayrollDialog(self)
         except Exception as e:
-            tk.messagebox.showerror("Error", f"Failed to load payroll: {e}")
+            import traceback
+            traceback.print_exc()
+            messagebox.showerror("Error", f"Failed to open payroll management:\n{str(e)}")
     
     def manage_departments(self):
-        """Admin: Manage departments"""
-        from .dialogs import DepartmentDialog
-        DepartmentDialog(self.root, self.api_client, self.colors)
+        try:
+            from app.dialogs import DepartmentDialog  # ← import tuyệt đối, an toàn nhất
+            DepartmentDialog(self)
+        except Exception as e:
+            messagebox.showerror("Lỗi", f"Không thể mở quản lý phòng ban:\n{e}")
     
     def manage_positions(self):
         """Admin: Manage positions"""
@@ -428,7 +446,7 @@ class FaceAttendanceGUI:
                 )
                 return
             
-            # Validate employee code
+            # ✅ VALIDATE EMPLOYEE CODE
             if not employee_code:
                 employee_code = tk.simpledialog.askstring(
                     "Employee Code",
@@ -437,14 +455,15 @@ class FaceAttendanceGUI:
                 )
             
             if not employee_code or not employee_code.strip():
+                print("⚠️ Empty employee code - registration cancelled")
                 return
             
             employee_code = employee_code.strip()
             
             print(f"📝 Opening face registration for: {employee_code}")
             
-            # Open face registration dialog
-            from app.dialogs.face_registration import FaceRegistrationDialog
+            # ✅ OPEN FACE REGISTRATION DIALOG
+            from app.dialogs import FaceRegistrationDialog
             FaceRegistrationDialog(self, employee_code)
             
         except Exception as e:

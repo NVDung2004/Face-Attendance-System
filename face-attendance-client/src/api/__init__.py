@@ -22,41 +22,7 @@ class APIClient(
     DepartmentAPI,
     PositionAPI
 ):
-    """
-    Unified API Client - Combines all API modules
-    
-    Inherits from:
-    - AuthAPI: Login/logout/refresh token (admin + employee)
-    - AdminAPI: Admin operations (register user)
-    - UserAPI: Employee operations (change password)
-    - AttendanceAPI: Attendance operations (process, register face, override, reset)
-    - ShiftAPI: Shift time operations (get/set shift time)
-    - LeaveAPI: Leave request operations (request, approve, reject)
-    - OtAPI: OT request operations (create, approve, reject, delete)
-    - PayrollAPI: Payroll operations (get salary, calculate, adjust)
-    - DepartmentAPI: Department management (CRUD, set lead)
-    - PositionAPI: Position management (CRUD)
-    
-    Total: 50+ API endpoints from backend
-    
-    Example usage:
-        from api import APIClient
-        
-        # Initialize
-        api = APIClient()
-        
-        # Login
-        api.login_admin("admin", "password")
-        
-        # Check status
-        if api.is_authenticated():
-            print(f"Logged in as: {api.full_name}")
-        
-        # Use any API
-        api.process_attendance(face_vector_b64="...")
-        api.request_leave("2024-12-01", "FULL_DAY", "Personal")
-        api.get_my_salary(12, 2024)
-    """
+  
     
     def __init__(self, base_url: str = "http://localhost:8080/api"):
         """
@@ -66,7 +32,18 @@ class APIClient(
             base_url: Backend API base URL (default: http://localhost:8080/api)
         """
         super().__init__(base_url)
-    
+        AuthAPI.__init__(self, base_url)
+        AdminAPI.__init__(self, base_url)
+        UserAPI.__init__(self, base_url)
+        AttendanceAPI.__init__(self, base_url)
+        ShiftAPI.__init__(self, base_url)
+        LeaveAPI.__init__(self, base_url)
+        OtAPI.__init__(self, base_url)
+        PayrollAPI.__init__(self, base_url)          # ← QUAN TRỌNG NHẤT!
+        DepartmentAPI.__init__(self, base_url)
+        PositionAPI.__init__(self, base_url)
+        
+        print("APIClient initialized with all 10 modules!")
     # ============ UTILITY METHODS ============
     
     def print_status(self):

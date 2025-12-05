@@ -466,8 +466,14 @@ class FaceProcessor:
                     print("⚠️ Full face failed, trying upper face (mask mode)...")
                     embedding = self.ai_processor.get_embedding(face_roi, extract_upper=True)
                 
+                # ✅ NẾU VẪN KHÔNG ĐƯỢC → THỬ RESIZE LẠI
                 if embedding is None:
-                    print("❌ Both full and upper face extraction failed")
+                    print("⚠️ Upper face failed, trying enlarged face...")
+                    enlarged = cv2.resize(face_roi, (200, 200), interpolation=cv2.INTER_CUBIC)
+                    embedding = self.ai_processor.get_embedding(enlarged, extract_upper=True)
+                
+                if embedding is None:
+                    print("❌ All extraction methods failed")
                     return None
 
                 face_vector_b64 = self.ai_processor.encode_vector_to_base64(embedding)

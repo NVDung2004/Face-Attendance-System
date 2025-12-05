@@ -132,47 +132,73 @@ class AIProcessor:
             return []
     
     def get_embedding(self, face_image, extract_upper=False):
+        """Extract face embedding - DÙNG DEEPFACE CHO MASK"""
         try:
             original_face = face_image.copy()
             
             if extract_upper:
                 h, w = face_image.shape[:2]
-                # Cố gắng cắt 72% từ trên xuống
-                upper_h = int(h * 0.72)
+                upper_h = int(h * 0.80)  # Tăng từ 0.72 → 0.80
                 face_image = face_image[0:upper_h, :]
                 
-                # Nếu vùng quá nhỏ → phóng to
                 if face_image.shape[0] < 110:
                     face_image = cv2.resize(face_image, (170, 170), interpolation=cv2.INTER_CUBIC)
                 
-                print("Upper face embedding (mask-ready) - using 72% crop")
+                print("Upper face embedding (mask-ready) - using 80% crop")
             
-            # Resize chuẩn FaceNet/dlib
-            face_resized = cv2.resize(face_image, (160, 160))
-            face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
+            # ✅ SỬ DỤNG DEEPFACE (nhận diện mask tốt hơn)
+            try:
+                from deepface import DeepFace
+                
+                result = DeepFace.represent(
+                    face_image, 
+                    model_name="Facenet",  
+                    enforce_detection=False,  #  extract khi che mặt
+                    detector_backend='skip'    # Bỏ qua detection, dùng ảnh crop sẵn
+                )
+                
+                embedding = np.array(result[0]["embedding"], dtype=np.float32)
+                
+                # Normalize
+                norm = np.linalg.norm(embedding)
+                if norm > 0:
+                    embedding = embedding / norm
+                
+                if extract_upper:
+                    print("Upper face embedding (mask-ready) SUCCESS")
+                
+                return embedding
             
-            encodings = face_recognition.face_encodings(face_rgb)
+            except Exception as deepface_error:
+                print(f"DeepFace error: {deepface_error}")
+                
             
-            if len(encodings) > 0:
-                embedding = encodings[0]
-                if len(embedding) == 128:
-                    if extract_upper:
-                        print("Upper face embedding (mask-ready) SUCCESS")
-                    return embedding
-            
-            # FALLBACK: Nếu upper fail → dùng full face phóng to
-            if extract_upper:
-                print("Upper face failed → fallback to enlarged full face")
-                enlarged = cv2.resize(original_face, (180, 180))
-                enlarged_rgb = cv2.cvtColor(enlarged, cv2.COLOR_BGR2RGB)
-                fallback_encodings = face_recognition.face_encodings(enlarged_rgb)
-                if len(fallback_encodings) > 0 and len(fallback_encodings[0]) == 128:
-                    print("Fallback upper embedding SUCCESS")
-                    return fallback_encodings[0]
-            
-            print("No face encoding found")
-            return None
-            
+                face_resized = cv2.resize(face_image, (160, 160))
+                face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
+                
+                encodings = face_recognition.face_encodings(face_rgb)
+                
+                if len(encodings) > 0:
+                    embedding = encodings[0]
+                    if len(embedding) == 128:
+                        if extract_upper:
+                            print("Upper face embedding (face_recognition fallback) SUCCESS")
+                        return embedding
+                
+                # FALLBACK 2: Enlarged face
+                if extract_upper:
+                    print("Upper face failed → trying enlarged full face")
+                    enlarged = cv2.resize(original_face, (180, 180))
+                    enlarged_rgb = cv2.cvtColor(enlarged, cv2.COLOR_BGR2RGB)
+                    fallback_encodings = face_recognition.face_encodings(enlarged_rgb)
+                    
+                    if len(fallback_encodings) > 0 and len(fallback_encodings[0]) == 128:
+                        print("Fallback upper embedding SUCCESS")
+                        return fallback_encodings[0]
+                
+                print("No face encoding found")
+                return None
+                
         except Exception as e:
             print(f"Embedding error: {e}")
             import traceback
