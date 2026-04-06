@@ -38,7 +38,7 @@
 //
 //        long end = System.currentTimeMillis();
 //        System.out.println("⏱️ Thời gian thực thi register(): " + (end - start) + " ms");
-//        System.out.println("✅ Kết quả: " + response);
+//        System.out.println(" Kết quả: " + response);
 //
 //        Assertions.assertNotNull(response);
 //        Assertions.assertNotNull(response.getEmployeeCode());

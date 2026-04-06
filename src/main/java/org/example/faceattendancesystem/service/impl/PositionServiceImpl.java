@@ -25,22 +25,24 @@ public class PositionServiceImpl implements PositionService {
     private DepartmentRepository departmentRepository;
 
     @Override
-    //Method dùng để lâý toàn bộ danh sách các positions
+    // Method dùng để lâý toàn bộ danh sách các positions
     public List<PositionResponseDTO> getAllPositions() {
         List<Positions> positions = positionRepository.findAll();
-        return positions.stream()//chuyển List thành Stream
-                .map(PositionMapper::toResponseDTO)//gọi hàm toResponseDTO của PositionMapper cho từng Positions
-                //  Mỗi Positions bây giờ thành PositionResponseDTO
+        return positions.stream()// chuyển List thành Stream
+                .map(PositionMapper::toResponseDTO)// gọi hàm toResponseDTO của PositionMapper cho từng Positions
+                // Mỗi Positions bây giờ thành PositionResponseDTO
                 .collect(Collectors.toList());
-    }           //gom các món hàng vừa biến đổi lại thành List
-    //-> nó sẽ trả về là List<PositionResponseDTO>
+    } // gom các món hàng vừa biến đổi lại thành List
+    // -> nó sẽ trả về là List<PositionResponseDTO>
 
     @Override
     // Tìm vị trí theo ID
-    /** “Nếu trong position có một đối tượng,
-     thì gọi PositionMapper.positionResponseDTO() với đối tượng đó,
-     và gói kết quả vào Optional mới.
-     Nếu không có thì trả về Optional rỗng.”*/
+    /**
+     * “Nếu trong position có một đối tượng,
+     * thì gọi PositionMapper.positionResponseDTO() với đối tượng đó,
+     * và gói kết quả vào Optional mới.
+     * Nếu không có thì trả về Optional rỗng.”
+     */
     public Optional<PositionResponseDTO> getPositionById(Long id) {
         Optional<Positions> position = positionRepository.findById(id);
         return position.map(PositionMapper::toResponseDTO);
@@ -53,11 +55,10 @@ public class PositionServiceImpl implements PositionService {
         Optional<Positions> position = positionRepository.findByName(name);
 
         // 2. Map Entity sang DTO (chỉ xảy ra nếu Entity tồn tại)
-        return position.map(PositionMapper::toResponseDTO);//Goi hàm bên trái của class bên phải
+        return position.map(PositionMapper::toResponseDTO);// Goi hàm bên trái của class bên phải
     }
 
-
-    //Tạo mới Vị trí
+    // Tạo mới Vị trí
     @Override
     public Positions createPosition(Positions position) {
         if (position.getDepartment() == null || position.getDepartment().getDepartmentId() == null) {
@@ -100,8 +101,9 @@ public class PositionServiceImpl implements PositionService {
         existing.setDepartment(updatedPosition.getDepartment());
         return positionRepository.save(existing);
     }
+
     @Override
-    //Xóa Vị trí
+    // Xóa Vị trí
     public void deletePosition(Long id) {
         if (!positionRepository.existsById(id)) {
             throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);

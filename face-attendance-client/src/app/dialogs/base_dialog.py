@@ -1,3 +1,16 @@
+from screeninfo import get_monitors
+
+def get_scale_factor(base_width=1280):
+    try:
+        monitor = get_monitors()[0]
+        screen_width = monitor.width
+        scale = screen_width / base_width
+        # Clamp scale to reasonable range
+        return max(0.7, min(scale, 1.5))
+    except Exception:
+        return 1.0
+
+SCALE_FACTOR = get_scale_factor()
  
 """Base dialog class for creating modern styled dialogs."""
 
@@ -8,20 +21,40 @@ class BaseDialog:
     """Base class for creating modern styled dialogs"""
     
     def __init__(self, parent, title, size="450x350", color=None, colors=None):
+        self.scale = SCALE_FACTOR
         self.colors = colors or self._default_colors()
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry(size)
+        # Scale dialog size
+        w, h = [int(int(x) * self.scale) for x in size.split('x')]
+        self.dialog.geometry(f"{w}x{h}")
         self.dialog.configure(bg=self.colors['bg_dark'])
         self.dialog.grab_set()
         self.dialog.resizable(False, False)
         self.dialog.transient(parent)
         
-        # Center the dialog
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() - self.dialog.winfo_width()) // 2
-        y = (self.dialog.winfo_screenheight() - self.dialog.winfo_height()) // 2
-        self.dialog.geometry(f"+{x}+{y}")
+        # Center the dialog relative to parent window (safer on laptops / multi-monitor setups)
+        # Nếu parent chưa mapping hoặc không tồn tại, fallback về center màn hình
+        try:
+            self.dialog.update_idletasks()
+            parent_win = parent if isinstance(parent, tk.Tk) or isinstance(parent, tk.Toplevel) else getattr(parent, 'root', None)
+            if parent_win and parent_win.winfo_ismapped():
+                # Lấy tọa độ và kích thước của parent, rồi center dialog trong parent
+                px = parent_win.winfo_rootx()
+                py = parent_win.winfo_rooty()
+                pw = parent_win.winfo_width()
+                ph = parent_win.winfo_height()
+                # Nếu parent nhỏ hơn dialog, vẫn đặt dialog nằm trên parent (not negative)
+                x = px + max(0, (pw - self.dialog.winfo_width()) // 2)
+                y = py + max(0, (ph - self.dialog.winfo_height()) // 2)
+            else:
+                # Fallback: center on screen
+                x = (self.dialog.winfo_screenwidth() - self.dialog.winfo_width()) // 2
+                y = (self.dialog.winfo_screenheight() - self.dialog.winfo_height()) // 2
+            self.dialog.geometry(f"+{x}+{y}")
+        except Exception:
+            # Best-effort: if anything fails, silently continue
+            pass
         
         self.setup_header(title, color)
         self.content = self.setup_content()
@@ -44,8 +77,8 @@ class BaseDialog:
         header.pack(fill=tk.X)
         header.pack_propagate(False)
         
-        tk.Label(header, text=title, font=("Segoe UI", 14, "bold"),
-                bg=header_color, fg="white").pack(expand=True)
+        tk.Label(header, text=title, font=("Segoe UI", int(14*self.scale), "bold"),
+            bg=header_color, fg="white").pack(expand=True)
     
     def setup_content(self):
         """Setup content area"""
@@ -58,18 +91,18 @@ class BaseDialog:
         frame = tk.Frame(parent, bg=self.colors['bg_dark'])
         frame.pack(fill=tk.X, pady=8)
         
-        tk.Label(frame, text=label, font=("Segoe UI", 10),
-                bg=self.colors['bg_dark'], fg=self.colors['text_secondary']).pack(anchor=tk.W, pady=(0, 5))
+        tk.Label(frame, text=label, font=("Segoe UI", int(10*self.scale)),
+            bg=self.colors['bg_dark'], fg=self.colors['text_secondary']).pack(anchor=tk.W, pady=(0, int(5*self.scale)))
         
-        entry = tk.Entry(frame, font=("Segoe UI", 11),
-                        bg=self.colors['bg_card'], fg=self.colors['text_primary'],
-                        insertbackground=self.colors['text_primary'],
-                        relief=tk.FLAT, bd=0)
+        entry = tk.Entry(frame, font=("Segoe UI", int(11*self.scale)),
+                bg=self.colors['bg_card'], fg=self.colors['text_primary'],
+                insertbackground=self.colors['text_primary'],
+                relief=tk.FLAT, bd=0)
         if show:
             entry.config(show=show)
         if default_value:
             entry.insert(0, default_value)
-        entry.pack(fill=tk.X, ipady=10, ipadx=10)
+        entry.pack(fill=tk.X, ipady=int(10*self.scale), ipadx=int(10*self.scale))
         
         return entry
     
@@ -79,17 +112,17 @@ class BaseDialog:
         btn_frame.pack(fill=tk.X, pady=(20, 0))
         
         confirm_btn = tk.Button(btn_frame, text=confirm_text, command=confirm_cmd,
-                 bg=confirm_color, fg="white",
-                 font=("Segoe UI", 10, "bold"),
-                 relief=tk.FLAT, cursor="hand2",
-                 padx=30, pady=10)
-        confirm_btn.pack(side=tk.LEFT, padx=(0, 10))
+             bg=confirm_color, fg="white",
+             font=("Segoe UI", int(10*self.scale), "bold"),
+             relief=tk.FLAT, cursor="hand2",
+             padx=int(30*self.scale), pady=int(10*self.scale))
+        confirm_btn.pack(side=tk.LEFT, padx=(0, int(10*self.scale)))
         
         cancel_btn = tk.Button(btn_frame, text=cancel_text, command=self.dialog.destroy,
-                 bg=self.colors['bg_card_light'], fg=self.colors['text_primary'],
-                 font=("Segoe UI", 10),
-                 relief=tk.FLAT, cursor="hand2",
-                 padx=30, pady=10)
+             bg=self.colors['bg_card_light'], fg=self.colors['text_primary'],
+             font=("Segoe UI", int(10*self.scale)),
+             relief=tk.FLAT, cursor="hand2",
+             padx=int(30*self.scale), pady=int(10*self.scale))
         cancel_btn.pack(side=tk.LEFT)
         
         return confirm_btn, cancel_btn

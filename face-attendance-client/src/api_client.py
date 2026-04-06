@@ -45,24 +45,24 @@ class APIClient:
             self.department = data.get('department', 'Administration')
             self.position = data.get('position', 'Administrator')
             
-            print(f"✓ Login successful. Role: {self.user_role}")
+            print(f" Login successful. Role: {self.user_role}")
             return True
             
         except requests.exceptions.Timeout:
-            print(f"✗ Login timeout: Server not responding")
+            print(f" Login timeout: Server not responding")
             return False
         except requests.exceptions.ConnectionError:
-            print(f"✗ Connection error: Cannot reach server at {self.BASE_URL}")
+            print(f" Connection error: Cannot reach server at {self.BASE_URL}")
             return False
         except requests.exceptions.HTTPError as e:
             try:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.reason if e.response else str(e)
-            print(f"✗ Login failed (HTTP {e.response.status_code}): {error_msg}")
+            print(f" Login failed (HTTP {e.response.status_code}): {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ An error occurred during login: {e}")
+            print(f" An error occurred during login: {e}")
             return False
 
     def login_admin(self, login_id: str, password: str) -> bool:
@@ -89,22 +89,22 @@ class APIClient:
             self.department = data.get('department', 'Administration')
             self.position = data.get('position', 'Administrator')
             
-            print(f"✓ Admin login successful")
+            print(f" Admin login successful")
             print(f"  Token: {self.access_token[:30] if self.access_token else 'None'}...")
             return True
             
         except requests.exceptions.Timeout:
-            print("✗ Login timeout")
+            print(" Login timeout")
             return False
         except requests.exceptions.HTTPError as e:
-            print(f"✗ Admin login failed (HTTP {e.response.status_code})")
+            print(f" Admin login failed (HTTP {e.response.status_code})")
             try:
                 print(f"   Response: {e.response.json()}")
             except:
                 print(f"   Response: {e.response.text}")
             return False
         except Exception as e:
-            print(f"✗ Login error: {e}")
+            print(f" Login error: {e}")
             return False
 
     def login_employee(self, login_id: str, password: str) -> bool:
@@ -131,18 +131,18 @@ class APIClient:
             self.department = data.get('department', 'Unknown Department')
             self.position = data.get('position', 'Employee')
             
-            print(f"✓ Employee login successful")
+            print(f" Employee login successful")
             print(f"  Employee: {self.employee_code} - {self.full_name}")
             return True
             
         except requests.exceptions.Timeout:
-            print("✗ Login timeout")
+            print(" Login timeout")
             return False
         except requests.exceptions.HTTPError as e:
-            print(f"✗ Employee login failed (HTTP {e.response.status_code}): Bad credentials")
+            print(f" Employee login failed (HTTP {e.response.status_code}): Bad credentials")
             return False
         except Exception as e:
-            print(f"✗ Login error: {e}")
+            print(f" Login error: {e}")
             self.employee_code = None
             self.full_name = None
             return False
@@ -156,7 +156,7 @@ class APIClient:
         self.full_name = None
         self.department = None
         self.position = None
-        print("✓ Logged out successfully")
+        print(" Logged out successfully")
 
     # ============ ATTENDANCE - AUTO ============
     def process_attendance(self, employee_code: str = None, face_vector_b64: str = None) -> dict:
@@ -270,7 +270,7 @@ class APIClient:
             )
             response.raise_for_status()
             
-            print(f"✓ Face registered successfully for {employee_code}")
+            print(f" Face registered successfully for {employee_code}")
             return True
 
         except requests.exceptions.HTTPError as e:
@@ -278,10 +278,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Registration failed: {error_msg}")
+            print(f" Registration failed: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Registration failed: {e}")
+            print(f" Registration failed: {e}")
             return False
 
     # ============ SHIFT TIME ============
@@ -290,26 +290,26 @@ class APIClient:
         url = f"{self.BASE_URL}/attendance/admin/set-shift-time"
         
         payload = {
-            "startTime": start_time,
-            "endTime": end_time
-        }
+        "startTime": start_time, 
+        "endTime": end_time       
+            }
         
         try:
             print(f"-> Setting shift time: {start_time} - {end_time}...")
             response = requests.post(url, headers=self._get_headers(), json=payload, timeout=10)
             response.raise_for_status()
             data = response.json()
-            print(f"✓ {data.get('message')}")
+            print(f" {data.get('message')}")
             return True
         except requests.exceptions.HTTPError as e:
             try:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False
 
     def get_public_shift_time(self) -> dict:
@@ -328,7 +328,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Public shift time retrieved:")
+            print(f" Public shift time retrieved:")
             print(f"  Start time: {data.get('startTime')}")
             print(f"  End time: {data.get('endTime')}")
             print(f"  Status: {data.get('status')}")
@@ -336,12 +336,12 @@ class APIClient:
             return data
             
         except requests.exceptions.HTTPError as e:
-            print(f"✗ HTTP Error: {e.response.status_code}")
+            print(f" HTTP Error: {e.response.status_code}")
             if hasattr(e, 'response'):
-                print(f"✗ Response: {e.response.text}")
+                print(f" Response: {e.response.text}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
 
     def get_current_shift_time(self) -> dict:
@@ -358,7 +358,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Admin shift time retrieved:")
+            print(f" Admin shift time retrieved:")
             print(f"  Start time: {data.get('startTime')}")
             print(f"  End time: {data.get('endTime')}")
             print(f"  Last updated: {data.get('updatedAt')}")
@@ -366,11 +366,11 @@ class APIClient:
             return data
             
         except requests.exceptions.HTTPError as e:
-            print(f"✗ Error getting admin shift time: {e.response.status_code}")
+            print(f" Error getting admin shift time: {e.response.status_code}")
             # Fallback to public endpoint
             return self.get_public_shift_time()
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return self.get_public_shift_time()
 
     def update_shift_and_recalculate(self, start_time: str, end_time: str) -> bool:
@@ -381,14 +381,14 @@ class APIClient:
                 return False
             
             # Step 2: Ask if want to recalculate (for future implementation)
-            print(f"✓ Shift time updated to {start_time} - {end_time}")
+            print(f" Shift time updated to {start_time} - {end_time}")
             print(f"ℹ️ Note: Existing attendance records may need manual recalculation")
             print(f"ℹ️ Use 'Reset Single Employee' function if needed")
             
             return True
             
         except Exception as e:
-            print(f"✗ Error in update_shift_and_recalculate: {e}")
+            print(f" Error in update_shift_and_recalculate: {e}")
             return False
 
     # API MỚI 1: Admin sửa tay chấm công (THAY THẾ HOÀN HẢO cho set-time)
@@ -463,6 +463,7 @@ class APIClient:
         except Exception as e:
             print(f"FAILED: Xóa log thất bại: {e}")
             return False
+    
     def get_public_dashboard(self) -> dict:
         """Public - Không cần token - Cho TV sảnh lễ tân"""
         url = f"{self.BASE_URL}/attendance/public/dashboard"
@@ -498,7 +499,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ {data.get('message', 'All attendance reset successfully')}")
+            print(f" {data.get('message', 'All attendance reset successfully')}")
             return True
             
         except requests.exceptions.HTTPError as e:
@@ -506,10 +507,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error resetting all attendance: {error_msg}")
+            print(f" Error resetting all attendance: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False
 
     # ============ ADMIN ATTENDANCE MANAGEMENT ============
@@ -522,12 +523,12 @@ class APIClient:
         elif att_type == "ABSENT":
             # Use reset to clear any existing record
             self.reset_single_employee(employee_code)
-            print(f"✓ Set {employee_code} as ABSENT for {date_str}")
+            print(f" Set {employee_code} as ABSENT for {date_str}")
             return True
         else:  # LEAVE
             # Use reset to clear any existing record  
             self.reset_single_employee(employee_code)
-            print(f"✓ Set {employee_code} as LEAVE for {date_str}")
+            print(f" Set {employee_code} as LEAVE for {date_str}")
             return True
 
     def set_bulk_attendance(self, employee_codes: list, date_str: str, att_type: str) -> bool:
@@ -543,7 +544,7 @@ class APIClient:
                 if self.set_single_attendance(emp_code, date_str, att_type):
                     success_count += 1
             
-            print(f"✓ Successfully set {att_type} for {success_count}/{len(employee_codes)} employees")
+            print(f" Successfully set {att_type} for {success_count}/{len(employee_codes)} employees")
             return success_count == len(employee_codes)
 
     # ============ PASSWORD MANAGEMENT (MOCK) ============
@@ -583,7 +584,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Leave request submitted")
+            print(f" Leave request submitted")
             print(f"  Status: {data.get('status')}")
             print(f"  Type: {data.get('leaveType')}")
             print(f"  Date: {data.get('leaveDate')}")
@@ -594,10 +595,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
 
     # ============ LEAVE - ADMIN ============
@@ -616,7 +617,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} pending requests")
+            print(f" Found {len(data)} pending requests")
             print(data)
             return data
 
@@ -625,10 +626,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
 
     def approve_leave(self, leave_id: int, note: str = None) -> bool:
@@ -646,7 +647,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ {data.get('message')}")
+            print(f" {data.get('message')}")
             print(f"  Employee: {data.get('employee')}")
             print(f"  Type: {data.get('leaveType')}")
             print(f"  Date: {data.get('leaveDate')}")
@@ -657,10 +658,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False
 
     def reject_leave(self, leave_id: int, reason: str = None) -> bool:
@@ -678,7 +679,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ {data.get('message')}")
+            print(f" {data.get('message')}")
             print(f"  Employee: {data.get('employee')}")
             return True
 
@@ -687,10 +688,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False
         
     def get_my_leaves(self) -> list:
@@ -705,17 +706,17 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ Found {len(data)} leave requests")
+            print(f" Found {len(data)} leave requests")
             return data
         except requests.exceptions.HTTPError as e:
             try:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
         
     def get_employee_leaves(self, employee_code: str) -> list:
@@ -732,7 +733,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} leave requests")
+            print(f" Found {len(data)} leave requests")
             return data
 
         except requests.exceptions.HTTPError as e:
@@ -740,10 +741,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
 
     def get_leaves_by_date(self, date_str: str) -> list:
@@ -760,7 +761,7 @@ class APIClient:
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} approved leaves")
+            print(f" Found {len(data)} approved leaves")
             return data
 
         except requests.exceptions.HTTPError as e:
@@ -768,10 +769,10 @@ class APIClient:
                 error_msg = e.response.json().get('error', 'Unknown error')
             except:
                 error_msg = e.response.text
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     def create_ot_request(self, request_date: str, request_hours: float, reason: str) -> dict:
         """Employee: Tạo yêu cầu OT"""
@@ -791,10 +792,10 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ OT request created: {data.get('otRequestId')}")
+            print(f" OT request created: {data.get('otRequestId')}")
             return data
         except Exception as e:
-            print(f"✗ Error creating OT request: {e}")
+            print(f" Error creating OT request: {e}")
             return None
 
     def get_my_ot_requests(self) -> list:
@@ -809,10 +810,10 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ Found {len(data)} OT requests")
+            print(f" Found {len(data)} OT requests")
             return data
         except Exception as e:
-            print(f"✗ Error fetching my OT requests: {e}")
+            print(f" Error fetching my OT requests: {e}")
             return []
 
     def get_all_ot_requests(self, status: str = None) -> list:
@@ -829,10 +830,10 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ Found {len(data)} OT requests")
+            print(f" Found {len(data)} OT requests")
             return data
         except Exception as e:
-            print(f"✗ Error fetching OT requests: {e}")
+            print(f" Error fetching OT requests: {e}")
             return []
 
     def update_ot_request_status(self, request_id: int, status: str, admin_note: str = None) -> dict:
@@ -851,10 +852,10 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ OT request updated: {data.get('status')}")
+            print(f" OT request updated: {data.get('status')}")
             return data
         except Exception as e:
-            print(f"✗ Error updating OT request: {e}")
+            print(f" Error updating OT request: {e}")
             return None
 
     def get_ot_request_detail(self, request_id: int) -> dict:
@@ -869,10 +870,10 @@ class APIClient:
             )
             response.raise_for_status()
             data = response.json()
-            print(f"✓ OT request detail loaded")
+            print(f" OT request detail loaded")
             return data
         except Exception as e:
-            print(f"✗ Error fetching OT request detail: {e}")
+            print(f" Error fetching OT request detail: {e}")
             return None
 
     def hard_delete_ot_request(self, request_id: int) -> bool:
@@ -886,10 +887,10 @@ class APIClient:
                 timeout=10
             )
             response.raise_for_status()
-            print("✓ OT request hard deleted")
+            print(" OT request hard deleted")
             return True
         except Exception as e:
-            print(f"✗ Error hard deleting OT request: {e}")
+            print(f" Error hard deleting OT request: {e}")
             return False
 
     def soft_delete_ot_request(self, request_id: int) -> bool:
@@ -903,10 +904,10 @@ class APIClient:
                 timeout=10
             )
             response.raise_for_status()
-            print("✓ OT request soft deleted")
+            print(" OT request soft deleted")
             return True
         except Exception as e:
-            print(f"✗ Error soft deleting OT request: {e}")
+            print(f" Error soft deleting OT request: {e}")
             return False
     # ============ UTILITY ============
     def is_authenticated(self) -> bool:
@@ -951,7 +952,7 @@ def get_my_salary(self, month: int = None, year: int = None) -> dict:
         )
         response.raise_for_status()
         data = response.json()
-        print(f"✓ Salary retrieved:")
+        print(f" Salary retrieved:")
         print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
         print(f"  Base Salary: {data.get('baseSalary')}")
         print(f"  Total Salary: {data.get('totalSalary')}")
@@ -961,10 +962,10 @@ def get_my_salary(self, month: int = None, year: int = None) -> dict:
             error_msg = e.response.json().get('error', 'Unknown error')
         except:
             error_msg = e.response.text
-        print(f"✗ Error: {error_msg}")
+        print(f" Error: {error_msg}")
         return None
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f" Error: {e}")
         return None
 
 def get_employee_salary(self, employee_code: str, month: int = None, year: int = None) -> dict:
@@ -989,7 +990,7 @@ def get_employee_salary(self, employee_code: str, month: int = None, year: int =
         )
         response.raise_for_status()
         data = response.json()
-        print(f"✓ Salary retrieved:")
+        print(f" Salary retrieved:")
         print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
         print(f"  Total Salary: {data.get('totalSalary')}")
         return data
@@ -998,10 +999,10 @@ def get_employee_salary(self, employee_code: str, month: int = None, year: int =
             error_msg = e.response.json().get('error', 'Unknown error')
         except:
             error_msg = e.response.text
-        print(f"✗ Error: {error_msg}")
+        print(f" Error: {error_msg}")
         return None
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f" Error: {e}")
         return None
 
 def get_all_payroll(self, month: int = None, year: int = None, page: int = 0, size: int = 50) -> list:
@@ -1031,17 +1032,17 @@ def get_all_payroll(self, month: int = None, year: int = None, page: int = 0, si
         )
         response.raise_for_status()
         data = response.json()
-        print(f"✓ Found {len(data)} payroll records")
+        print(f" Found {len(data)} payroll records")
         return data
     except requests.exceptions.HTTPError as e:
         try:
             error_msg = e.response.json().get('error', 'Unknown error')
         except:
             error_msg = e.response.text
-        print(f"✗ Error: {error_msg}")
+        print(f" Error: {error_msg}")
         return []
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f" Error: {e}")
         return []
 
 def adjust_payroll(self, employee_code: str, month: int, year: int, 
@@ -1072,7 +1073,7 @@ def adjust_payroll(self, employee_code: str, month: int, year: int,
         )
         response.raise_for_status()
         data = response.json()
-        print(f"✓ Payroll adjusted successfully")
+        print(f" Payroll adjusted successfully")
         print(f"  New Total Salary: {data.get('totalSalary')}")
         return data
     except requests.exceptions.HTTPError as e:
@@ -1080,10 +1081,10 @@ def adjust_payroll(self, employee_code: str, month: int, year: int,
             error_msg = e.response.json().get('error', 'Unknown error')
         except:
             error_msg = e.response.text
-        print(f"✗ Error: {error_msg}")
+        print(f" Error: {error_msg}")
         return None
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f" Error: {e}")
         return None
 
 def calculate_payroll(self, employee_code: str, month: int = None, year: int = None) -> dict:
@@ -1112,7 +1113,7 @@ def calculate_payroll(self, employee_code: str, month: int = None, year: int = N
         )
         response.raise_for_status()
         data = response.json()
-        print(f"✓ Payroll calculated successfully")
+        print(f" Payroll calculated successfully")
         print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
         print(f"  Total Salary: {data.get('totalSalary')}")
         return data
@@ -1121,10 +1122,10 @@ def calculate_payroll(self, employee_code: str, month: int = None, year: int = N
             error_msg = e.response.json().get('error', 'Unknown error')
         except:
             error_msg = e.response.text
-        print(f"✗ Error: {error_msg}")
+        print(f" Error: {error_msg}")
         return None
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f" Error: {e}")
         return None
 
 def payroll_health_check(self) -> bool:
@@ -1134,8 +1135,8 @@ def payroll_health_check(self) -> bool:
         print("-> Checking payroll service health...")
         response = requests.get(url, timeout=5)
         response.raise_for_status()
-        print(f"✓ Payroll service is running: {response.text}")
+        print(f" Payroll service is running: {response.text}")
         return True
     except Exception as e:
-        print(f"✗ Payroll service error: {e}")
+        print(f" Payroll service error: {e}")
         return False        

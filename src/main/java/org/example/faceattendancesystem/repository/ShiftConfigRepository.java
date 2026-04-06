@@ -26,4 +26,5 @@ public interface ShiftConfigRepository extends JpaRepository<ShiftConfig, Long> 
     // Find active shift (assuming there's an active field)
     @Query("SELECT s FROM ShiftConfig s WHERE s.shiftName = 'Morning' ORDER BY s.updatedAt DESC LIMIT 1")
     Optional<ShiftConfig> findActiveShift();
+
 }

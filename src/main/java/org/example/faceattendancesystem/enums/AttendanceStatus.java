@@ -1,16 +1,13 @@
 package org.example.faceattendancesystem.enums;
 
 public enum AttendanceStatus {
-    PRESENT("Present"),
-    ABSENT("Absent"),
-    LATE("Late"),
-    ON_TIME("On Time"),
-    EARLY_LEAVE("Early Leave"),
-    LEAVE("On Leave"),
-    OVERTIME("Overtime"),
-    INCOMPLETE("Incomplete"),
-    FULL_TIME("Full Time"),
-    LATE_EARLY_LEAVE("Late & Early Leave");
+    ON_TIME("Đúng giờ"),
+    LATE("Đi trễ"),
+    EARLY_LEAVE("Về sớm"),
+    LATE_EARLY_LEAVE("Đi trễ và về sớm"),
+    FULL_TIME("Hoàn thành đủ giờ"),
+    ABSENT("Vắng mặt"),
+    APPROVED_LEAVE("Nghỉ có phép");
 
     private final String displayName;
 
@@ -20,21 +17,5 @@ public enum AttendanceStatus {
 
     public String getDisplayName() {
         return displayName;
-    }
-
-    @Override
-    public String toString() {
-        return this.displayName;
-    }
-
-    // THÊM HÀM NÀY ĐỂ TRÁNH LỖI KHI DÙNG valueOf() VỚI CHUỖI CÓ DẤU "&"
-    public static AttendanceStatus fromDisplayName(String displayName) {
-        if (displayName == null) return null;
-        for (AttendanceStatus status : values()) {
-            if (status.displayName.equals(displayName)) {
-                return status;
-            }
-        }
-        return null;
     }
 }

@@ -117,10 +117,10 @@
 #             note = simpledialog.askstring("Admin Note", "Admin note (optional):")
             
 #             if self.main_app.api_client.approve_leave(leave_id, note):
-#                 messagebox.showinfo("Success", f"✅ Leave {leave_id} approved!")
+#                 messagebox.showinfo("Success", f" Leave {leave_id} approved!")
 #                 self.view_pending_leaves(parent)
 #             else:
-#                 messagebox.showerror("Error", "❌ Failed to approve leave")
+#                 messagebox.showerror("Error", " Failed to approve leave")
     
 #     def reject_leave_dialog(self, parent):
 #         """Reject leave dialog"""
@@ -129,10 +129,10 @@
 #             reason = simpledialog.askstring("Rejection Reason", "Reason (optional):")
             
 #             if self.main_app.api_client.reject_leave(leave_id, reason):
-#                 messagebox.showinfo("Success", f"✅ Leave {leave_id} rejected!")
+#                 messagebox.showinfo("Success", f" Leave {leave_id} rejected!")
 #                 self.view_pending_leaves(parent)
 #             else:
-#                 messagebox.showerror("Error", "❌ Failed to reject leave")
+#                 messagebox.showerror("Error", " Failed to reject leave")
     
 #     def view_employee_leaves(self, parent):
 #         """View employee leaves"""

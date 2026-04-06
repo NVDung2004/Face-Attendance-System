@@ -6,22 +6,18 @@ import java.time.temporal.ChronoUnit;
 
 public class AttendanceMapper {
 
-    /**
-     * Chuyển đổi Entity AttendanceLog thành DTO Response
-     */
     public static AttendanceResponseDTO toResponseDTO(AttendanceLog log) {
         AttendanceResponseDTO dto = new AttendanceResponseDTO();
-
-        // ✅ Thông tin User
+        dto.setAttendanceLogId(log.getAttendance_log_id());      // User info
         dto.setEmployeeCode(log.getUser().getEmployeeCode());
         dto.setFullName(log.getUser().getFullName());
+
+        //  FIX: LẤY DEPARTMENT VÀ POSITION TỪ DATABASE
         if (log.getUser().getPosition() != null) {
-            // Lấy Position name từ Positions entity
             dto.setPosition(log.getUser().getPosition().getName());
 
-            // Lấy Department name từ Department entity thông qua Positions
             if (log.getUser().getPosition().getDepartment() != null) {
-                dto.setDepartment(log.getUser().getPosition().getDepartment().getName()); // Assuming Department has getName()
+                dto.setDepartment(log.getUser().getPosition().getDepartment().getName());
             } else {
                 dto.setDepartment("No Department");
             }
@@ -29,30 +25,25 @@ public class AttendanceMapper {
             dto.setPosition("No Position");
             dto.setDepartment("No Department");
         }
-        // ✅ Thông tin Chấm công
+
+        // Attendance data
         dto.setCheckInTime(log.getCheckInTime());
         dto.setCheckOutTime(log.getCheckOutTime());
-        dto.setAttendanceStatus(log.getAttendanceStatus() != null ? log.getAttendanceStatus().toString() : "N/A");
-
-        // ✅ Thêm OT minutes
+        dto.setAttendanceStatus(log.getAttendanceStatus().toString());
         dto.setOtMinutes(log.getOtMinutes() != null ? log.getOtMinutes() : 0);
-
-        // ✅ Thêm work date
         dto.setWorkDate(log.getWorkDate());
 
-        // ✅ Tính tổng giờ làm
+        // Calculate total working hours
         if (log.getCheckInTime() != null && log.getCheckOutTime() != null) {
             long totalMinutes = ChronoUnit.MINUTES.between(
                     log.getCheckInTime(),
                     log.getCheckOutTime()
             );
-            double totalHours = totalMinutes / 60.0;
-            dto.setTotalWorkingHours(totalHours);
+            dto.setTotalWorkingHours(totalMinutes / 60.0);
         } else {
             dto.setTotalWorkingHours(0.0);
         }
 
-        // ✅ Thêm created/updated time
         dto.setCreatedAt(log.getCreatedAt());
         dto.setUpdatedAt(log.getUpdatedAt());
 

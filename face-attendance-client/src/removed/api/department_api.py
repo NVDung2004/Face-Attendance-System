@@ -30,7 +30,7 @@ class DepartmentAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} departments")
+            print(f" Found {len(data)} departments")
             
             for dept in data:
                 print(f"  • {dept.get('name')} (ID: {dept.get('departmentId')})")
@@ -39,10 +39,10 @@ class DepartmentAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return []
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return []
     
     def get_department_by_id(self, department_id: int) -> Optional[Dict[str, Any]]:
@@ -66,17 +66,17 @@ class DepartmentAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Department found: {data.get('name')}")
+            print(f" Department found: {data.get('name')}")
             print(f"  Lead: {data.get('leadEmployeeCode', 'Not assigned')}")
             
             return data
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     # ============ ADMIN OPERATIONS ============
@@ -110,7 +110,7 @@ class DepartmentAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Department created successfully")
+            print(f" Department created successfully")
             print(f"  ID: {data.get('departmentId')}")
             print(f"  Name: {data.get('name')}")
             
@@ -118,10 +118,10 @@ class DepartmentAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     def update_department(self, department_id: int, name: str, lead_employee_code: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -154,17 +154,17 @@ class DepartmentAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Department updated successfully")
+            print(f" Department updated successfully")
             print(f"  Name: {data.get('name')}")
             
             return data
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     def delete_department(self, department_id: int) -> bool:
@@ -187,15 +187,15 @@ class DepartmentAPI(BaseAPIClient):
             response = requests.delete(url, headers=self._get_headers(), timeout=10)
             response.raise_for_status()
             
-            print(f"✓ Department deleted successfully")
+            print(f" Department deleted successfully")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False
     
     def set_department_lead(self, department_id: int, employee_code: str) -> bool:
@@ -224,14 +224,14 @@ class DepartmentAPI(BaseAPIClient):
             response.raise_for_status()
             
             message = response.text
-            print(f"✓ {message}")
+            print(f" {message}")
             
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False

@@ -8,8 +8,10 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @Entity
-@Table(name="FACE_VECTOR")
-@NoArgsConstructor
+@Table(name = "FACE_VECTOR", indexes = {
+        @Index(name = "idx_face_vector_user_id", columnList = "user_id"),
+        @Index(name = "idx_face_vector_mask_support", columnList = "user_id, has_mask_support")
+})@NoArgsConstructor
 @AllArgsConstructor
 @Builder
 
@@ -29,7 +31,6 @@ public class FaceVector {
     @Column(columnDefinition = "BLOB")
     private byte[] facevector;
 
-    // === NEW: Upper face vector for mask support ===
     @Lob
     @Column(name = "upper_face_vector", columnDefinition = "BLOB")
     private byte[] upperFaceVector;

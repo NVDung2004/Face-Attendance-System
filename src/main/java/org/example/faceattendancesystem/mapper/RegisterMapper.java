@@ -25,11 +25,6 @@ public class RegisterMapper {
             dto.setLevelName(user.getJobLevel().getLevelName());
         }
 
-        // Thêm negotiatedSalary nếu có
-        if (user.getNegotiatedSalary() != null) {
-            dto.setNegotiatedSalary(user.getNegotiatedSalary().toPlainString());
-        }
         return dto;
     }
 }
-

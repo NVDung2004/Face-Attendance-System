@@ -47,5 +47,6 @@ public interface UsersRepository extends JpaRepository<Users, String> {
     List<Users> findByRole(Role role);
     boolean existsByEmployeeCode(String employeeCode);
     Page<Users> findAllByStatus(Status status, Pageable pageable);
-
+    @Query("SELECT u FROM Users u WHERE u.email = :principal OR u.employeeCode = :principal")
+    Optional<Users> findByEmailOrEmployeeCode(@Param("principal") String principal);
 }

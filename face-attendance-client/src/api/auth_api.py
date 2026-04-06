@@ -46,7 +46,7 @@ class AuthAPI(BaseAPIClient):
             self.department = data.get('department', 'Administration')
             self.position = data.get('position', 'Administrator')
             
-            print(f"✓ Admin login successful")
+            print(f" Admin login successful")
             print(f"  Token: {self.access_token[:30]}..." if self.access_token else "  Token: None")
             print(f"  Role: {self.user_role}")
             print(f"  Name: {self.full_name}")
@@ -54,17 +54,17 @@ class AuthAPI(BaseAPIClient):
             return True
             
         except requests.exceptions.Timeout:
-            print("✗ Login timeout: Server not responding")
+            print(" Login timeout: Server not responding")
             return False
         except requests.exceptions.ConnectionError:
-            print(f"✗ Connection error: Cannot reach server at {self.BASE_URL}")
+            print(f" Connection error: Cannot reach server at {self.BASE_URL}")
             return False
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Admin login failed (HTTP {e.response.status_code}): {error_msg}")
+            print(f" Admin login failed (HTTP {e.response.status_code}): {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Unexpected error during admin login: {e}")
+            print(f" Unexpected error during admin login: {e}")
             return False
     
     def admin_logout(self, refresh_token: Optional[str] = None) -> bool:
@@ -81,7 +81,7 @@ class AuthAPI(BaseAPIClient):
         token = refresh_token or self.refresh_token
         
         if not token:
-            print("✗ No refresh token available for logout")
+            print(" No refresh token available for logout")
             self.clear_auth()
             return False
         
@@ -93,16 +93,16 @@ class AuthAPI(BaseAPIClient):
             response.raise_for_status()
             
             self.clear_auth()
-            print(f"✓ Admin logout successful")
+            print(f" Admin logout successful")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Admin logout failed: {error_msg}")
+            print(f" Admin logout failed: {error_msg}")
             self.clear_auth()  # Clear locally even if server logout fails
             return False
         except Exception as e:
-            print(f"✗ Error during admin logout: {e}")
+            print(f" Error during admin logout: {e}")
             self.clear_auth()
             return False
     
@@ -120,7 +120,7 @@ class AuthAPI(BaseAPIClient):
         token = refresh_token or self.refresh_token
         
         if not token:
-            print("✗ No refresh token available")
+            print(" No refresh token available")
             return False
         
         payload = {"refreshToken": token}
@@ -134,15 +134,15 @@ class AuthAPI(BaseAPIClient):
             self.access_token = data.get('token')
             self.refresh_token = data.get('refreshToken')
             
-            print(f"✓ Admin token refreshed successfully")
+            print(f" Admin token refreshed successfully")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Token refresh failed: {error_msg}")
+            print(f" Token refresh failed: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error during token refresh: {e}")
+            print(f" Error during token refresh: {e}")
             return False
     
     # ============ EMPLOYEE AUTHENTICATION ============
@@ -180,7 +180,7 @@ class AuthAPI(BaseAPIClient):
             self.department = data.get('department', 'Unknown Department')
             self.position = data.get('position', 'Employee')
             
-            print(f"✓ Employee login successful")
+            print(f" Employee login successful")
             print(f"  Employee: {self.employee_code} - {self.full_name}")
             print(f"  Department: {self.department}")
             print(f"  Position: {self.position}")
@@ -188,17 +188,17 @@ class AuthAPI(BaseAPIClient):
             return True
             
         except requests.exceptions.Timeout:
-            print("✗ Login timeout: Server not responding")
+            print(" Login timeout: Server not responding")
             return False
         except requests.exceptions.ConnectionError:
-            print(f"✗ Connection error: Cannot reach server at {self.BASE_URL}")
+            print(f" Connection error: Cannot reach server at {self.BASE_URL}")
             return False
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Employee login failed (HTTP {e.response.status_code}): {error_msg}")
+            print(f" Employee login failed (HTTP {e.response.status_code}): {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Unexpected error during employee login: {e}")
+            print(f" Unexpected error during employee login: {e}")
             return False
     
     def employee_logout(self, refresh_token: Optional[str] = None) -> bool:
@@ -215,7 +215,7 @@ class AuthAPI(BaseAPIClient):
         token = refresh_token or self.refresh_token
         
         if not token:
-            print("✗ No refresh token available for logout")
+            print(" No refresh token available for logout")
             self.clear_auth()
             return False
         
@@ -227,16 +227,16 @@ class AuthAPI(BaseAPIClient):
             response.raise_for_status()
             
             self.clear_auth()
-            print(f"✓ Employee logout successful")
+            print(f" Employee logout successful")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Employee logout failed: {error_msg}")
+            print(f" Employee logout failed: {error_msg}")
             self.clear_auth()
             return False
         except Exception as e:
-            print(f"✗ Error during employee logout: {e}")
+            print(f" Error during employee logout: {e}")
             self.clear_auth()
             return False
     
@@ -254,7 +254,7 @@ class AuthAPI(BaseAPIClient):
         token = refresh_token or self.refresh_token
         
         if not token:
-            print("✗ No refresh token available")
+            print(" No refresh token available")
             return False
         
         payload = {"refreshToken": token}
@@ -268,15 +268,15 @@ class AuthAPI(BaseAPIClient):
             self.access_token = data.get('token')
             self.refresh_token = data.get('refreshToken')
             
-            print(f"✓ Employee token refreshed successfully")
+            print(f" Employee token refreshed successfully")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Token refresh failed: {error_msg}")
+            print(f" Token refresh failed: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error during token refresh: {e}")
+            print(f" Error during token refresh: {e}")
             return False
     
     # ============ GENERIC AUTHENTICATION ============
@@ -310,7 +310,7 @@ class AuthAPI(BaseAPIClient):
             True if logout successful, False otherwise
         """
         if not self.is_authenticated():
-            print("✗ Not authenticated")
+            print(" Not authenticated")
             return False
         
         if self.is_admin():
@@ -318,6 +318,6 @@ class AuthAPI(BaseAPIClient):
         elif self.is_employee():
             return self.employee_logout()
         else:
-            print("✗ Unknown user role")
+            print(" Unknown user role")
             self.clear_auth()
             return False

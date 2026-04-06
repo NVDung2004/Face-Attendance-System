@@ -41,7 +41,7 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Leave request submitted")
+#             print(f" Leave request submitted")
 #             print(f"  Status: {data.get('status')}")
 #             print(f"  Type: {data.get('leaveType')}")
 #             print(f"  Date: {data.get('leaveDate')}")
@@ -50,10 +50,10 @@
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return None
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return None
     
 #     def get_my_leaves(self) -> List[Dict[str, Any]]:
@@ -74,16 +74,16 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} leave requests")
+#             print(f" Found {len(data)} leave requests")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []
     
 #     # ============ ADMIN LEAVE MANAGEMENT ============
@@ -106,16 +106,16 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} pending requests")
+#             print(f" Found {len(data)} pending requests")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []
     
 #     def approve_leave(self, leave_id: int, admin_note: Optional[str] = None) -> bool:
@@ -144,7 +144,7 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ {data.get('message', 'Leave approved')}")
+#             print(f" {data.get('message', 'Leave approved')}")
 #             print(f"  Employee: {data.get('employee')}")
 #             print(f"  Type: {data.get('leaveType')}")
 #             print(f"  Date: {data.get('leaveDate')}")
@@ -153,10 +153,10 @@
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return False
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return False
     
 #     def reject_leave(self, leave_id: int, reason: Optional[str] = None) -> bool:
@@ -185,17 +185,17 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ {data.get('message', 'Leave rejected')}")
+#             print(f" {data.get('message', 'Leave rejected')}")
 #             print(f"  Employee: {data.get('employee')}")
             
 #             return True
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return False
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return False
     
 #     def get_employee_leaves(self, employee_code: str) -> List[Dict[str, Any]]:
@@ -219,16 +219,16 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} leave requests")
+#             print(f" Found {len(data)} leave requests")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []
     
 #     def get_leaves_by_date(self, date: str) -> List[Dict[str, Any]]:
@@ -252,14 +252,14 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} approved leaves")
+#             print(f" Found {len(data)} approved leaves")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []

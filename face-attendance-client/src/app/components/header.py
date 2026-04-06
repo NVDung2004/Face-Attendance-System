@@ -1,259 +1,250 @@
-"""Header component with logo, title, status badges and shift time - FIXED"""
-
 import tkinter as tk
 from threading import Thread
-from ..utils import UIHelpers
 
 class HeaderComponent:
-    """Header component with logo, title, status badges and shift time display"""
+    """Header Component - Giao diện sạch & Tối giản"""
     
     def __init__(self, parent, colors):
         self.colors = colors
-        self.current_shift_start = "08:00"  # Default fallback
+        self.current_shift_start = "08:00"
         self.current_shift_end = "17:00"
-        self.api_client = None  # Will be set by main_app
+        self.api_client = None
         self.loading_attempted = False
         self.setup_header(parent)
     
     def setup_header(self, parent):
-        """Setup modern header with shift time"""
-        header = tk.Frame(parent, bg=self.colors['bg_card'], height=80)
-        header.pack(fill=tk.X, padx=20, pady=20)
+        """Khởi tạo giao diện Header"""
+        header = tk.Frame(parent, bg=self.colors['bg_card'], height=72)
+        header.pack(fill=tk.X, padx=16, pady=(16, 12))
         header.pack_propagate(False)
         
-        # Left - Logo and title
+        # --- Phần bên trái: Tiêu đề ---
         left_header = tk.Frame(header, bg=self.colors['bg_card'])
-        left_header.pack(side=tk.LEFT, fill=tk.Y, padx=20)
+        left_header.pack(side=tk.LEFT, fill=tk.Y, padx=20, pady=14)
         
-        self.logo = UIHelpers.create_logo(50)
-        if self.logo:
-            logo_label = tk.Label(left_header, image=self.logo, bg=self.colors['bg_card'])
-            logo_label.pack(side=tk.LEFT, padx=(0, 15))
-        
-        title_frame = tk.Frame(left_header, bg=self.colors['bg_card'])
-        title_frame.pack(side=tk.LEFT, fill=tk.Y, pady=10)
-        
-        title = tk.Label(title_frame, text="FACE ATTENDANCE", 
-                        font=("Segoe UI", 20, "bold"), 
-                        bg=self.colors['bg_card'], fg=self.colors['text_primary'])
+        title = tk.Label(
+            left_header, 
+            text="FACE ATTENDANCE",
+            font=("Segoe UI", 18, "bold"),
+            bg=self.colors['bg_card'], 
+            fg=self.colors['text_primary']
+        )
         title.pack(anchor=tk.W)
         
-        subtitle = tk.Label(title_frame, text="Smart Check-in System", 
-                           font=("Segoe UI", 10), 
-                           bg=self.colors['bg_card'], fg=self.colors['text_muted'])
-        subtitle.pack(anchor=tk.W)
+        # Removed subtitle for cleaner header
         
-        # Center - Shift Time Display
-        center_header = tk.Frame(header, bg=self.colors['bg_card'])
-        center_header.pack(side=tk.LEFT, fill=tk.Y, padx=20, pady=15)
-        
-        # Shift time badge - show default initially
-        self.shift_time_badge = tk.Label(center_header, 
-                                        text=f"Shift: {self.current_shift_start} - {self.current_shift_end}", 
-                                        font=("Segoe UI", 10, "bold"),
-                                        bg=self.colors['accent_purple'], 
-                                        fg="white",
-                                        padx=15, pady=6)
-        self.shift_time_badge.pack()
-        
-        # Last updated time
-        self.shift_updated_label = tk.Label(center_header, 
-                                           text="Default schedule", 
-                                           font=("Segoe UI", 8),
-                                           bg=self.colors['bg_card'], 
-                                           fg=self.colors['text_muted'])
-        self.shift_updated_label.pack(pady=(2, 0))
-        
-        # Right - Status badges
+        # --- Phần bên phải: Các Badge trạng thái ---
         right_header = tk.Frame(header, bg=self.colors['bg_card'])
-        right_header.pack(side=tk.RIGHT, fill=tk.Y, padx=20, pady=15)
+        right_header.pack(side=tk.RIGHT, fill=tk.Y, padx=20, pady=14)
         
-        # Camera status badge
-        self.camera_badge = tk.Label(right_header, text="Camera Detecting...", 
-                                    font=("Segoe UI", 9, "bold"),
-                                    bg=self.colors['accent_orange'], fg="white",
-                                    padx=12, pady=4)
-        self.camera_badge.pack(side=tk.LEFT, padx=5)
+        badge_frame = tk.Frame(right_header, bg=self.colors['bg_card'])
+        badge_frame.pack(side=tk.RIGHT)
         
-        # Login status badge
-        self.login_badge = tk.Label(right_header, text="Not logged in", 
-                                   font=("Segoe UI", 9, "bold"),
-                                   bg=self.colors['bg_card_light'], fg=self.colors['text_secondary'],
-                                   padx=12, pady=4)
-        self.login_badge.pack(side=tk.LEFT, padx=5)
+        # 1. Badge Nút Đăng xuất (Chỉ hiện khi cần thiết - Admin)
+        self.signout_btn = tk.Button(
+            badge_frame,
+            text="Sign Out",
+            font=("Segoe UI", 8, "bold"),
+            bg=self.colors['accent_red'],
+            fg="white",
+            bd=0,
+            activebackground=self.colors['accent_red'],
+            command=lambda: getattr(self, 'main_app', None) and getattr(self.main_app, 'logout', lambda: None)()
+        )
         
-        # Mode status badge
-        self.mode_badge = tk.Label(right_header, text="Idle", 
-                                  font=("Segoe UI", 9, "bold"),
-                                  bg=self.colors['bg_card_light'], fg=self.colors['text_secondary'],
-                                  padx=12, pady=4)
-        self.mode_badge.pack(side=tk.LEFT, padx=5)
-    
+        # 2. Badge Thông tin đăng nhập (Mặc định ẩn)
+        self.login_badge = tk.Label(
+            badge_frame, 
+            text="",
+            font=("Segoe UI", 9),
+            bg=self.colors['bg_card_light'], 
+            fg=self.colors['text_secondary'],
+            padx=10, pady=4
+        )
+        # Không pack ngay lập tức, chỉ pack khi đã login
+        
+        # 3. Badge Trạng thái (Idle/Active) - với hiệu ứng màu
+        self.mode_badge = tk.Label(
+            badge_frame, 
+            text="Idle",
+            font=("Segoe UI", 10, "bold"),
+            bg="#333333", 
+            fg="#888888",
+            padx=12, pady=6,
+            relief=tk.FLAT,
+            borderwidth=0
+        )
+        self.mode_badge.pack(side=tk.RIGHT, padx=(10, 0))
+        
+        # 4. Badge Ca làm việc - hiển thị thời gian
+        self.shift_time_badge = tk.Label(
+            badge_frame,
+            text=f"{self.current_shift_start} - {self.current_shift_end}",
+            font=("Segoe UI", 10, "bold"),
+            bg="#2a5f4a",
+            fg="#00ff88",
+            padx=12, pady=6,
+            relief=tk.FLAT,
+            borderwidth=0
+        )
+        self.shift_time_badge.pack(side=tk.RIGHT, padx=(0, 10))
+
     def set_api_client(self, api_client):
-        """Set API client reference and load shift time immediately"""
+        """Thiết lập API client và tải giờ làm việc"""
         self.api_client = api_client
-        # ✅ Load immediately - no auth needed for public endpoint
-        print("📡 API client set, loading shift time from public endpoint...")
         self.shift_time_badge.after(500, self.load_shift_time_from_api)
+
+    def set_main_app(self, main_app):
+        """Lưu tham chiếu main app để gọi logout"""
+        self.main_app = main_app
     
     def load_shift_time_from_api(self):
-        """Load shift time from API in background thread"""
+        """Tải thông tin ca làm việc từ server (chạy ngầm)"""
         if self.loading_attempted:
-            print("⏳ Shift time already loading or loaded")
             return
         
         self.loading_attempted = True
         
         def fetch_shift_time():
             try:
-                print("🔄 Loading shift time from API...")
+                self.shift_time_badge.after(0, lambda: self.shift_time_badge.config(text="Loading..."))
                 
-                # Update UI to show loading state
-                self.shift_time_badge.after(0, lambda: self.shift_time_badge.config(text="Shift: Loading..."))
-                self.shift_updated_label.after(0, lambda: self.shift_updated_label.config(text="Fetching from server..."))
-                
-                # ✅ FIX: Check api_client trong thread
-                if not self.api_client:
-                    print("⚠️ No API client available in thread")
+                if not self.api_client or not hasattr(self.api_client, 'get_public_shift_time'):
                     self._reset_to_default()
                     return
                 
-                if not hasattr(self.api_client, 'get_public_shift_time'):
-                    print("⚠️ API client missing get_public_shift_time method")
-                    self._reset_to_default()
-                    return
-                
-                # Call API (public endpoint - no auth needed)
                 shift_data = self.api_client.get_current_shift_time()
                 
                 if shift_data and shift_data.get('status') != 'error':
                     start_time = shift_data.get('startTime', '08:00')
                     end_time = shift_data.get('endTime', '17:00')
-                    updated_at = shift_data.get('updatedAt', None)
                     status = shift_data.get('status', 'unknown')
                     
-                    # Determine source based on status
-                    if status == 'default':
-                        source = "Default"
-                    elif status == 'active':
-                        source = "Server"
-                    else:
-                        source = "Server"
+                    source = "Server" if status in ['default', 'active'] else "Default"
                     
-                    # Update UI in main thread
-                    self.shift_time_badge.after(0, lambda st=start_time, et=end_time, ua=updated_at, s=source: 
-                                               self.update_shift_time_display(st, et, ua, s))
-                    
-                    print(f"✅ Loaded shift time: {start_time} - {end_time} (status: {status})")
+                    self.shift_time_badge.after(0, lambda st=start_time, et=end_time, s=source: 
+                                              self.update_shift_time_display(st, et, None, s))
                 else:
-                    print("⚠️ API returned error status, using default")
                     self._reset_to_default()
                 
-            except Exception as e:
-                print(f"❌ Error loading shift time from API: {e}")
-                import traceback
-                traceback.print_exc()
+            except Exception:
                 self._reset_to_default()
-            
             finally:
-                # Allow retry after 60 seconds
                 self.shift_time_badge.after(60000, lambda: setattr(self, 'loading_attempted', False))
         
-        # Run in background thread
         Thread(target=fetch_shift_time, daemon=True).start()
     
     def _reset_to_default(self):
-        """Reset to default shift time"""
+        """Reset về giờ mặc định khi lỗi"""
         def update_ui():
             self.update_shift_time_display("08:00", "17:00", None, "Default")
-        
         self.shift_time_badge.after(0, update_ui)
     
-    def update_shift_time_display(self, start_time, end_time, updated_at, source="Manual"):
-        """Update shift time display in UI"""
-        self.current_shift_start = start_time
-        self.current_shift_end = end_time
-        
-        # Update shift time badge
-        self.shift_time_badge.config(text=f"Shift: {start_time} - {end_time}")
-        
-        # Update last modified info
-        if source == "Default":
-            self.shift_updated_label.config(text="Default schedule")
-        elif source == "Error":
-            self.shift_updated_label.config(text="Using default, login to sync")
-        elif source == "Server":
-            if updated_at:
-                try:
-                    # Try to parse datetime and show just time
-                    if "T" in updated_at:
-                        time_part = updated_at.split('T')[1][:5]  # Get HH:MM
-                        date_part = updated_at.split('T')[0]  # Get date
-                        self.shift_updated_label.config(text=f"From server ({date_part})")
+    def update_shift_time_display(self, start_time=None, end_time=None, updated_at=None, source=None):
+        """Cập nhật hiển thị giờ làm việc lên UI"""
+        try:
+            if start_time is None or end_time is None:
+                if self.api_client and hasattr(self.api_client, 'get_public_shift_time'):
+                    shift_data = self.api_client.get_public_shift_time()
+                    if shift_data:
+                        start_time = shift_data.get('startTime', '08:00')
+                        end_time = shift_data.get('endTime', '17:00')
+                        source = "Server"
                     else:
-                        self.shift_updated_label.config(text="From server")
-                except:
-                    self.shift_updated_label.config(text="From server")
+                        start_time, end_time, source = "08:00", "17:00", "Default"
+                else:
+                    start_time, end_time, source = "08:00", "17:00", "Default"
+            
+            self.current_shift_start = start_time
+            self.current_shift_end = end_time
+            
+            display_text = f"{start_time} - {end_time}"
+            self.shift_time_badge.config(text=display_text)
+            
+            # Đổi màu badge dựa theo nguồn dữ liệu
+            if source == "Admin":
+                self.shift_time_badge.config(bg=self.colors['accent_blue'], fg="white")
+            elif source == "Server":
+                self.shift_time_badge.config(bg=self.colors['accent_green'], fg="white")
             else:
-                self.shift_updated_label.config(text="From server")
-        else:
-            # Manual update from admin
-            from datetime import datetime
-            current_time = datetime.now().strftime("%H:%M")
-            self.shift_updated_label.config(text=f"Updated by {source} at {current_time}")
-        
-        print(f"🔄 Header updated: {start_time} - {end_time} (source: {source})")
+                self.shift_time_badge.config(
+                    bg=self.colors['bg_card_light'],
+                    fg=self.colors['text_secondary']
+                )
+            
+            self.shift_time_badge.update_idletasks()
+            
+        except Exception:
+            self.shift_time_badge.config(text="Error", bg=self.colors['accent_red'], fg="white")
     
     def update_login_status(self, admin_logged_in, employee_logged_in, api_client):
-        """Update login badge"""
+        """Cập nhật badge đăng nhập: Ẩn nếu chưa đăng nhập"""
         if admin_logged_in:
-            self.login_badge.config(text="Admin", 
-                                   bg=self.colors['accent_red'], fg="white")
-                
+            # ADMIN: Hiện badge Admin + Nút SignOut
+            self.login_badge.config(
+                text="Admin",
+                bg=self.colors['accent_red'], 
+                fg="white"
+            )
+            self.login_badge.pack(side=tk.RIGHT, padx=(6, 0))
+            
+            try:
+                self.signout_btn.pack(side=tk.RIGHT, padx=(6, 0))
+            except Exception: pass
+            
         elif employee_logged_in:
+            # NHÂN VIÊN: Hiện Tên + Ẩn nút SignOut
             name = getattr(api_client, 'full_name', 'Employee')
-            # Truncate name if too long
             display_name = name if len(name) <= 12 else name[:9] + "..."
-            self.login_badge.config(text=f"{display_name}", 
-                                   bg=self.colors['accent_green'], fg="white")
+            
+            self.login_badge.config(
+                text=display_name,
+                bg=self.colors['accent_green'], 
+                fg="white"
+            )
+            self.login_badge.pack(side=tk.RIGHT, padx=(6, 0))
+            
+            try:
+                self.signout_btn.pack_forget()
+            except Exception: pass
+            
         else:
-            self.login_badge.config(text="Not logged in", 
-                                   bg=self.colors['bg_card_light'], 
-                                   fg=self.colors['text_secondary'])
+            # CHƯA ĐĂNG NHẬP: Ẩn toàn bộ badge thông tin user
+            self.login_badge.pack_forget()
+            try:
+                self.signout_btn.pack_forget()
+            except Exception: pass
     
     def update_shift_time(self, start_time, end_time, updated_by="Admin"):
-        """Update shift time display - called after manual update"""
+        """Wrapper cập nhật giờ làm việc"""
         self.update_shift_time_display(start_time, end_time, None, updated_by)
     
-    def refresh_shift_time(self):
-        """Refresh shift time from API - call after admin sets new shift time"""
-        # ✅ DEBUG: Check api_client state
-        print(f"🔄 Refreshing shift time...")
-        print(f"   - API client exists: {self.api_client is not None}")
-        print(f"   - Has method: {hasattr(self.api_client, 'get_public_shift_time') if self.api_client else False}")
-        
-        if not self.api_client:
-            print("❌ Cannot refresh - API client is None!")
-            print("   This usually means set_api_client() was not called yet")
-            return
-        
-        if not hasattr(self.api_client, 'get_public_shift_time'):
-            print("❌ Cannot refresh - API client missing get_public_shift_time method!")
-            return
-        
-        print("✅ API client valid, proceeding with refresh...")
-        self.loading_attempted = False  # Allow reload
-        
-        # Add small delay to ensure previous operation completed
-        self.shift_time_badge.after(500, self.load_shift_time_from_api)
-    
     def get_current_shift_time(self):
-        """Get current shift time"""
+        """Lấy giờ làm việc hiện tại"""
         return {
             'start_time': self.current_shift_start,
             'end_time': self.current_shift_end
         }
     
+    def update_mode_badge(self, mode_text, bg_color, fg_color):
+        """Cập nhật badge trạng thái mode với màu động"""
+        try:
+            self.mode_badge.configure(text=mode_text, bg=bg_color, fg=fg_color)
+        except Exception as e:
+            print(f"Error updating mode badge: {e}")
+    
+    def set_mode_idle(self):
+        """Set mode badge to Idle (Xám)"""
+        self.update_mode_badge("Idle", "#333333", "#888888")
+    
+    def set_mode_active(self):
+        """Set mode badge to Active (Xanh)"""
+        self.update_mode_badge("ACTIVE", "#1a5f3f", "#00ff88")
+    
+    def set_mode_testing(self):
+        """Set mode badge to Testing (Xanh dương)"""
+        self.update_mode_badge("TESTING", "#1a4a6f", "#00ccff")
+    
     def reset_shift_time_to_default(self):
-        """Reset shift time to default"""
+        """Reset về mặc định"""
         self.update_shift_time_display("08:00", "17:00", None, "Default")

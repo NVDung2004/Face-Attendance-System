@@ -13,7 +13,7 @@ def test_vietnamese_tts():
         # Lấy danh sách giọng
         voices = engine.getProperty('voices')
         
-        print(f"\n📋 Tìm thấy {len(voices)} giọng nói:")
+        print(f"\n Tìm thấy {len(voices)} giọng nói:")
         print("-" * 60)
         
         vietnamese_voices = []
@@ -24,7 +24,7 @@ def test_vietnamese_tts():
             # Kiểm tra có phải giọng Việt không
             name_lower = voice.name.lower()
             if any(kw in name_lower for kw in ['viet', 'an', 'linh', 'minh']):
-                print("    ✅ ĐÂY LÀ GIỌNG TIẾNG VIỆT")
+                print("     ĐÂY LÀ GIỌNG TIẾNG VIỆT")
                 vietnamese_voices.append(voice)
         
         print("\n" + "=" * 60)
@@ -32,7 +32,7 @@ def test_vietnamese_tts():
         if vietnamese_voices:
             # Test giọng Việt đầu tiên
             voice = vietnamese_voices[0]
-            print(f"\n🎯 Đang test giọng: {voice.name}")
+            print(f"\n Đang test giọng: {voice.name}")
             
             engine.setProperty('voice', voice.id)
             engine.setProperty('rate', 150)
@@ -55,13 +55,13 @@ def test_vietnamese_tts():
                 engine.say(phrase)
                 engine.runAndWait()
             
-            print("\n✅ HOÀN TẤT! Giọng Việt hoạt động tốt.")
-            print(f"✅ Máy chấm công sẽ dùng giọng: {voice.name}")
+            print("\n HOÀN TẤT! Giọng Việt hoạt động tốt.")
+            print(f" Máy chấm công sẽ dùng giọng: {voice.name}")
             return True
             
         else:
-            print("\n❌ KHÔNG TÌM THẤY GIỌNG TIẾNG VIỆT")
-            print("\n💡 Hướng dẫn cài đặt:")
+            print("\n KHÔNG TÌM THẤY GIỌNG TIẾNG VIỆT")
+            print("\n Hướng dẫn cài đặt:")
             print("   1. Mở Settings (Win + I)")
             print("   2. Time & Language > Speech")
             print("   3. Add 'Vietnamese (Vietnam)' voice")
@@ -69,8 +69,8 @@ def test_vietnamese_tts():
             return False
             
     except Exception as e:
-        print(f"\n❌ LỖI: {e}")
-        print("\n💡 Cài đặt thư viện:")
+        print(f"\n LỖI: {e}")
+        print("\n Cài đặt thư viện:")
         print("   pip install pyttsx3")
         return False
 

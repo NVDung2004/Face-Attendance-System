@@ -1,9 +1,12 @@
 package org.example.faceattendancesystem.entity;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.List;
 
 @Getter//Tạo phương thức getter(); hiển thị dữ liệu
 @Setter// Tạo phương thức setter(); Lưu dữ liệu
@@ -18,6 +21,7 @@ public class Positions {
     @Id //Đánh đấu dòng bên dưới là khoá chính
     @Column(name="position_id")
     private Long positionId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name="department_id")
     private Department department;
@@ -25,6 +29,10 @@ public class Positions {
 //    @Enumerated(EnumType.STRING)
 //    @Column(name = "position_code", unique = true, nullable = false)
 //    private Position code;
+    @OneToMany(mappedBy = "position", fetch = FetchType.LAZY)
+    @JsonIgnore
+    private List<Users> users;
+
     /** 2. Nhóm thông tin */
     @Column(nullable = false)
     private String name;

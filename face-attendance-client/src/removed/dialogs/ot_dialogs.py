@@ -582,14 +582,14 @@
 #             result = self.main_app.api_client.update_ot_request_status(ot_id, "APPROVED")
             
 #             if result:
-#                 messagebox.showinfo("Success", f"✓ OT request #{ot_id} approved!")
+#                 messagebox.showinfo("Success", f" OT request #{ot_id} approved!")
 #                 parent_dialog.destroy()
 #                 self.show_all_ot_requests()  # Refresh
 #             else:
-#                 # ✅ CHECK API CLIENT LOGS
+#                 #  CHECK API CLIENT LOGS
 #                 messagebox.showerror(
 #                     "Error", 
-#                     f"❌ Failed to approve OT request #{ot_id}\n\n"
+#                     f" Failed to approve OT request #{ot_id}\n\n"
 #                     f"Please check console logs for details."
 #                 )
 #         except Exception as e:
@@ -605,13 +605,13 @@
 #             result = self.main_app.api_client.update_ot_request_status(ot_id, "REJECTED")
             
 #             if result:
-#                 messagebox.showinfo("Success", f"✓ OT request #{ot_id} rejected!")
+#                 messagebox.showinfo("Success", f" OT request #{ot_id} rejected!")
 #                 parent_dialog.destroy()
 #                 self.show_all_ot_requests()  # Refresh
 #             else:
 #                 messagebox.showerror(
 #                     "Error", 
-#                     f"❌ Failed to reject OT request #{ot_id}\n\n"
+#                     f" Failed to reject OT request #{ot_id}\n\n"
 #                     f"Please check console logs for details."
 #                 )
 #         except Exception as e:

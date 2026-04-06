@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AttendanceResponseDTO {
-
+    private Long attendanceLogId;
     private String employeeCode;
     private String fullName;
 

@@ -72,9 +72,22 @@ public enum ErrorCode {
     LEAVE_REQUEST_PAST_DATE(1204, "Cannot request leave for past date", HttpStatus.BAD_REQUEST),
     LEAVE_REQUEST_INVALID_TYPE(1205, "Invalid leave type", HttpStatus.BAD_REQUEST),
     BAD_REQUEST(4000, "Bad request", HttpStatus.BAD_REQUEST),
+    // Lỗi nghiệp vụ OT
+    OT_REQUEST_CONFLICT(4002, "An OT request already exists for this date", HttpStatus.CONFLICT),
+    OT_REQUEST_NOT_FOUND(4003, "Overtime request not found", HttpStatus.NOT_FOUND),
+    INVALID_ACTION(400, "Invalid action for current resource status",HttpStatus.NOT_FOUND),
+    // Lỗi người dùng (Chúng ta dùng USER_NOT_EXISTED, nhưng tôi sẽ thêm một mã rõ ràng hơn)
+    USER_NOT_FOUND_OT_CONTEXT(4004, "User not found for OT request context", HttpStatus.NOT_FOUND),
+
+    // Lỗi Khóa OT (OT Lock)
+    OT_LOCK_ACTIVE(4005, "Check-out is blocked: You must check out after the approved OT end time.", HttpStatus.FORBIDDEN),
     NOT_FOUND(4001, "Resource not found", HttpStatus.NOT_FOUND),
     INVALID_FACE_VECTOR(1301, "Invalid face vector", HttpStatus.BAD_REQUEST),
-    FACE_VECTOR_NOT_FOUND(1300, "Face vector not found", HttpStatus.NOT_FOUND);
+    FACE_VECTOR_NOT_FOUND(1300, "Face vector not found", HttpStatus.NOT_FOUND),
+    
+    //  Password Security
+    WEAK_PASSWORD(1105, "Password does not meet security requirements", HttpStatus.BAD_REQUEST),
+    FACE_NOT_MATCHED(1302, "Face recognition failed", HttpStatus.UNAUTHORIZED);
 
 
 

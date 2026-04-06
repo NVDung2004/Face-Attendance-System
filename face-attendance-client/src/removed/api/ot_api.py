@@ -56,7 +56,7 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ OT request created successfully")
+#             print(f" OT request created successfully")
 #             print(f"  ID: {data.get('otRequestId')}")
 #             print(f"  Status: {data.get('status')}")
             
@@ -64,10 +64,10 @@
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return None
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             import traceback
 #             traceback.print_exc()
 #             return None
@@ -97,7 +97,7 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} OT request(s)")
+#             print(f" Found {len(data)} OT request(s)")
             
 #             # Show first 3
 #             for ot in data[:3]:
@@ -110,10 +110,10 @@
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []
     
 #     # ============ ADMIN OT MANAGEMENT ============
@@ -148,16 +148,16 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ Found {len(data)} OT request(s)")
+#             print(f" Found {len(data)} OT request(s)")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return []
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return []
     
 #     def get_ot_request_detail(self, ot_request_id: int) -> Optional[Dict[str, Any]]:
@@ -181,16 +181,16 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ OT request detail retrieved")
+#             print(f" OT request detail retrieved")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return None
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return None
     
 #     def update_ot_request_status(self, ot_request_id: int, status: str, admin_note: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -208,7 +208,7 @@
 #         Returns:
 #             Dictionary containing updated OT request if successful, None otherwise
 #         """
-#         # ✅ FIX: Bỏ /status ở cuối
+#         #  FIX: Bỏ /status ở cuối
 #         url = f"{self.BASE_URL}/admin/ot-requests/{ot_request_id}"
         
 #         payload = {
@@ -230,12 +230,12 @@
 #             response.raise_for_status()
             
 #             data = response.json()
-#             print(f"✓ OT request status updated to {status}")
+#             print(f" OT request status updated to {status}")
             
 #             return data
             
 #         except requests.exceptions.HTTPError as e:
-#             print(f"❌ HTTP Error {e.response.status_code}:")
+#             print(f" HTTP Error {e.response.status_code}:")
 #             print(f"   Response: {e.response.text}")
             
 #             try:
@@ -244,10 +244,10 @@
 #             except:
 #                 error_msg = e.response.text or str(e)
             
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return None
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             import traceback
 #             traceback.print_exc()
 #             return None
@@ -272,15 +272,15 @@
 #             response = requests.delete(url, headers=self._get_headers(), timeout=10)
 #             response.raise_for_status()
             
-#             print(f"✓ OT request #{ot_request_id} deleted permanently")
+#             print(f" OT request #{ot_request_id} deleted permanently")
 #             return True
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return False
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return False
     
 #     def soft_delete_ot_request(self, ot_request_id: int) -> bool:
@@ -303,13 +303,13 @@
 #             response = requests.delete(url, headers=self._get_headers(), timeout=10)
 #             response.raise_for_status()
             
-#             print(f"✓ OT request #{ot_request_id} marked as deleted")
+#             print(f" OT request #{ot_request_id} marked as deleted")
 #             return True
             
 #         except requests.exceptions.HTTPError as e:
 #             error_msg = self._handle_error(e)
-#             print(f"✗ Error: {error_msg}")
+#             print(f" Error: {error_msg}")
 #             return False
 #         except Exception as e:
-#             print(f"✗ Error: {e}")
+#             print(f" Error: {e}")
 #             return False

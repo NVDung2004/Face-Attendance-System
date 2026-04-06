@@ -1,307 +1,340 @@
-"""User info panel showing recognized user details."""
+"""User info panel - Clean & Modern UI"""
 
 import tkinter as tk
-from datetime import datetime, date
+from tkinter import ttk
+from datetime import datetime
+from collections import deque
+import customtkinter as ctk
+
 
 class UserInfoPanelComponent:
-    """User info panel hiển thị thông tin người dùng được nhận diện"""
+    """User info panel with clean scrollable list"""
     
     def __init__(self, parent, colors):
         self.colors = colors
-        self.info_cards = {}
+        self.user_history = deque(maxlen=20)
         self.setup_panel(parent)
     
     def setup_panel(self, parent):
-        """Thiết lập giao diện panel thông tin người dùng"""
-        # Tiêu đề
-        header = tk.Frame(parent, bg=self.colors['bg_card'])
-        header.pack(fill=tk.X, padx=15, pady=8)
+        """Setup clean panel UI"""
         
-        tk.Label(header, text="RECOGNIZED USER", 
-                font=("Segoe UI", 11, "bold"),
-                bg=self.colors['bg_card'], fg=self.colors['text_primary']).pack(anchor=tk.W)
+        # Main container
+        self.container = ctk.CTkFrame(
+            parent,
+            fg_color=self.colors.get('bg_card', '#1c1c1c'),
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.get('border', '#2a2a2a')
+        )
+        # Slightly reduce padding so the panel fits better in constrained widths
+        self.container.pack(fill="both", expand=True, padx=12, pady=12)
         
-        # Khung avatar người dùng
-        self.avatar_frame = tk.Frame(parent, bg=self.colors['bg_card'])
-        self.avatar_frame.pack(fill=tk.X, padx=15, pady=5)
+        # Header
+        header = ctk.CTkFrame(self.container, fg_color="transparent", height=50)
+        header.pack(fill="x", padx=16, pady=(16, 8))
+        header.pack_propagate(False)
         
-        self.avatar_label = tk.Label(self.avatar_frame, 
-                                    text="USER",
-                                    font=("Segoe UI", 36),
-                                    bg=self.colors['bg_card_light'],
-                                    fg=self.colors['text_muted'],
-                                    width=5, height=1)
-        self.avatar_label.pack(pady=5)
+        title_frame = ctk.CTkFrame(header, fg_color="transparent")
+        title_frame.pack(side="left", fill="y")
         
-        # Tên người dùng
-        self.user_name_label = tk.Label(parent, text="Waiting for scan...",
-                                       font=("Segoe UI", 14, "bold"),
-                                       bg=self.colors['bg_card'], fg=self.colors['text_primary'])
-        self.user_name_label.pack(pady=3)
+        ctk.CTkLabel(
+            title_frame,
+            text="Check-in History",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors.get('text_primary', '#fafafa')
+        ).pack(side="left")
         
-        # Khung trạng thái
-        self.status_badge_frame = tk.Frame(parent, bg=self.colors['bg_card'])
-        self.status_badge_frame.pack(pady=5)
+        # Counter badge
+        self.counter_badge = ctk.CTkLabel(
+            title_frame,
+            text="0",
+            font=("Segoe UI", 10, "bold"),
+            text_color="white",
+            fg_color=self.colors.get('bg_card_light', '#262626'),
+            corner_radius=10,
+            width=28,
+            height=22
+        )
+        self.counter_badge.pack(side="left", padx=(10, 0))
         
-        self.user_status_badge = tk.Label(self.status_badge_frame, text="--",
-                                         font=("Segoe UI", 9, "bold"),
-                                         bg=self.colors['bg_card_light'],
-                                         fg=self.colors['text_muted'],
-                                         padx=12, pady=3)
-        self.user_status_badge.pack()
+        # Clear button
+        clear_btn = ctk.CTkButton(
+            header,
+            text="Clear",
+            width=60,
+            height=28,
+            font=("Segoe UI", 11),
+            fg_color="transparent",
+            hover_color=self.colors.get('bg_card_light', '#262626'),
+            text_color=self.colors.get('text_muted', '#737373'),
+            border_width=1,
+            border_color=self.colors.get('border', '#2a2a2a'),
+            corner_radius=6,
+            command=self.clear_all_history
+        )
+        clear_btn.pack(side="right")
         
-        # Đường phân cách
-        tk.Frame(parent, bg=self.colors['border'], height=1).pack(fill=tk.X, padx=15, pady=10)
+        # Divider
+        divider = ctk.CTkFrame(
+            self.container,
+            fg_color=self.colors.get('border', '#2a2a2a'),
+            height=1
+        )
+        divider.pack(fill="x", padx=16, pady=(0, 8))
         
-        # Container chứa các thẻ thông tin
-        self.info_container = tk.Frame(parent, bg=self.colors['bg_card'])
-        self.info_container.pack(fill=tk.BOTH, expand=True, padx=12)
+        # Scrollable content area
+        self.scroll_frame = ctk.CTkScrollableFrame(
+            self.container,
+            fg_color="transparent",
+            corner_radius=0,
+            scrollbar_button_color=self.colors.get('bg_card_light', '#262626'),
+            scrollbar_button_hover_color=self.colors.get('bg_card_hover', '#363636')
+        )
+        self.scroll_frame.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         
-        # Tạo các thẻ thông tin
-        self.create_info_card("employee_code", "Employee Code", "--")
-        self.create_info_card("department", "Department", "--")
-        self.create_info_card("position", "Position", "--")
-        self.create_info_card("date", "Date", "--")
-        self.create_info_card("check_in", "Check-in Time", "--")
-        self.create_info_card("check_out", "Check-out Time", "--")
-        self.create_info_card("work_hours", "Work Duration", "--")
+        # Empty state
+        self.empty_label = ctk.CTkLabel(
+            self.scroll_frame,
+            text="No check-ins yet\nWaiting for attendance...",
+            font=("Segoe UI", 12),
+            text_color=self.colors.get('text_muted', '#737373'),
+            justify="center"
+        )
+        self.empty_label.pack(expand=True, pady=40)
         
-        print(f"Đã tạo các thẻ thông tin: {list(self.info_cards.keys())}")
+        # Footer
+        footer = ctk.CTkFrame(self.container, fg_color="transparent", height=32)
+        footer.pack(fill="x", padx=16, pady=(0, 12))
+        footer.pack_propagate(False)
         
-        # Khung hiển thị hành động cuối
-        self.last_action_frame = tk.Frame(parent, bg=self.colors['bg_card'])
-        self.last_action_frame.pack(fill=tk.X, padx=12, pady=10)
-        
-        self.last_action_label = tk.Label(self.last_action_frame,
-                                         text="",
-                                         font=("Segoe UI", 8),
-                                         bg=self.colors['bg_card'],
-                                         fg=self.colors['text_muted'],
-                                         wraplength=200)
-        self.last_action_label.pack()
-    
-    def create_info_card(self, key, label, value):
-        """Tạo một thẻ thông tin"""
-        card = tk.Frame(self.info_container, bg=self.colors['bg_card_light'])
-        card.pack(fill=tk.X, pady=2)
-        
-        tk.Label(card, text=label, font=("Segoe UI", 8),
-                bg=self.colors['bg_card_light'], fg=self.colors['text_muted']).pack(anchor=tk.W, padx=8, pady=(4, 0))
-        
-        value_label = tk.Label(card, text=value, font=("Segoe UI", 10, "bold"),
-                              bg=self.colors['bg_card_light'], fg=self.colors['text_primary'])
-        value_label.pack(anchor=tk.W, padx=8, pady=(0, 4))
-        
-        self.info_cards[key] = value_label
+        self.footer_label = ctk.CTkLabel(
+            footer,
+            text="Ready for check-in",
+            font=("Segoe UI", 10),
+            text_color=self.colors.get('text_muted', '#737373')
+        )
+        self.footer_label.pack(side="left")
     
     def update_user_info(self, result):
-        """Cập nhật thông tin người dùng với kết quả nhận diện"""
+        """Add new user to history"""
         if not result:
-            print("Không có kết quả để cập nhật")
             return
         
-        print(f"Bắt đầu cập nhật UI cho: {result.get('fullName', 'Unknown')}")
+        # Hide empty state
+        self.empty_label.pack_forget()
         
-        # Lấy thông tin từ kết quả
+        # Add to history
+        self.user_history.append(result)
+        
+        # Update counter
+        count = len(self.user_history)
+        self.counter_badge.configure(text=str(count))
+        
+        # Create user card
+        self._create_user_card(result, count)
+        
+        # Update footer
         name = result.get('fullName', 'Unknown')
-        code = result.get('employeeCode', 'N/A')
-        status = result.get('attendanceStatus', 'N/A')
-        check_in = result.get('checkInTime', '')
-        check_out = result.get('checkOutTime', '')
-        
-        # Lấy thông tin phòng ban và chức vụ
-        department = result.get('department', 'Chưa xác định')
-        position = result.get('position', 'Chưa xác định')
-        
-        print(f"Dữ liệu trích xuất: Department='{department}', Position='{position}'")
-        
-        shift_start = result.get('shiftStart', result.get('startTime', ''))
-        
-        # Định dạng thời gian
-        check_in_display = self._format_time(check_in)
-        check_out_display = self._format_time(check_out)
-        
-        # Tính thời gian làm việc
-        work_duration = self._calculate_work_duration(check_in, check_out)
-        
-        # Tính số phút trễ
-        late_minutes = self._calculate_late_minutes(shift_start, check_in)
-        
-        # Cập nhật avatar
-        self._update_avatar(name)
-        
-        # Cập nhật tên
-        self.user_name_label.config(text=name)
-        print(f"Đã cập nhật tên: {name}")
-        
-        # Cập nhật trạng thái
-        self._update_status_badge(status)
-        print(f"Đã cập nhật trạng thái: {status}")
-        
-        # Cập nhật hàng loạt các thẻ thông tin
-        self._batch_update_cards(code, department, position, check_in_display, 
-                               check_out_display, work_duration, late_minutes)
-        
-        # Cập nhật hành động cuối
-        self._update_last_action(check_out, check_in_display, check_out_display, late_minutes)
-        
-        # Buộc làm mới giao diện
-        self._force_ui_refresh()
-        
-        print(f"Hoàn thành cập nhật UI cho {name}")
-
-    def _batch_update_cards(self, code, department, position, check_in_display, 
-                           check_out_display, work_duration, late_minutes):
-        """Cập nhật hàng loạt các thẻ thông tin với debug"""
-        
-        print(f"Đang cập nhật thẻ với department='{department}', position='{position}'")
-        
-        # Cập nhật tất cả thẻ
-        updates = {
-            'employee_code': code,
-            'department': department,
-            'position': position,
-            'date': str(date.today()),
-            'check_in': check_in_display,
-            'check_out': check_out_display,
-            'work_hours': work_duration,
-        }
-        
-        for key, value in updates.items():
-            if key in self.info_cards:
-                self.info_cards[key].config(text=value)
-                print(f"   Đã cập nhật {key}: '{value}'")
-            else:
-                print(f"   Không tìm thấy thẻ '{key}'!")
-        
-        # Màu đặc biệt cho check-in trễ
-        if late_minutes > 0:
-            self.info_cards['check_in'].config(fg=self.colors['accent_orange'])
-        else:
-            self.info_cards['check_in'].config(fg=self.colors['text_primary'])
-
-    def _force_ui_refresh(self):
-        """Buộc làm mới giao diện ngay lập tức"""
-        try:
-            # Cập nhật tất cả widget ngay lập tức
-            for widget in [self.user_name_label, self.user_status_badge]:
-                widget.update_idletasks()
-            
-            # Cập nhật tất cả thẻ thông tin
-            for card in self.info_cards.values():
-                card.update_idletasks()
-                
-            # Cập nhật container cha
-            self.info_container.update_idletasks()
-            
-            print("Hoàn thành làm mới UI")
-            
-        except Exception as e:
-            print(f"Lỗi làm mới UI: {e}")
+        time_now = datetime.now().strftime('%H:%M:%S')
+        self.footer_label.configure(text=f"Last: {name} at {time_now}")
     
-    def reset_user_info(self):
-        """Đặt lại panel thông tin người dùng về trạng thái mặc định"""
-        self.avatar_label.config(text="USER",
-                                bg=self.colors['bg_card_light'],
-                                fg=self.colors['text_muted'])
-        self.user_name_label.config(text="Waiting for scan...")
-        self.user_status_badge.config(text="--",
-                                     bg=self.colors['bg_card_light'],
-                                     fg=self.colors['text_muted'])
+    def _create_user_card(self, result, index):
+        """Create a clean user info card"""
         
-        for key in self.info_cards:
-            self.info_cards[key].config(text="--")
-            
-        self.last_action_label.config(text="")
+        # Card container
+        card = ctk.CTkFrame(
+            self.scroll_frame,
+            fg_color=self.colors.get('bg_card_light', '#262626'),
+            corner_radius=10,
+            border_width=1,
+            border_color=self.colors.get('border', '#2a2a2a')
+        )
+        card.pack(fill="x", pady=(0, 8), padx=4)
+        
+        # Card content
+        content = ctk.CTkFrame(card, fg_color="transparent")
+        content.pack(fill="x", padx=14, pady=12)
+        
+        # Top row: Avatar + Name + Status
+        top_row = ctk.CTkFrame(content, fg_color="transparent")
+        top_row.pack(fill="x")
+        
+        # Avatar circle
+        name = result.get('fullName', 'Unknown')
+        initial = name[0].upper() if name else "?"
+        
+        avatar = ctk.CTkLabel(
+            top_row,
+            text=initial,
+            font=("Segoe UI", 13, "bold"),
+            text_color="white",
+            fg_color=self.colors.get('bg_card_hover', '#363636'),
+            corner_radius=18,
+            width=36,
+            height=36
+        )
+        avatar.pack(side="left")
+        
+        # Name and code column
+        info_col = ctk.CTkFrame(top_row, fg_color="transparent")
+        info_col.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        
+        ctk.CTkLabel(
+            info_col,
+            text=name,
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.get('text_primary', '#fafafa'),
+            anchor="w"
+        ).pack(fill="x")
+        
+        code = result.get('employeeCode', 'N/A')
+        ctk.CTkLabel(
+            info_col,
+            text=code,
+            font=("Segoe UI", 10),
+            text_color=self.colors.get('text_muted', '#737373'),
+            anchor="w"
+        ).pack(fill="x")
+        
+        # Status badge
+        status = result.get('attendanceStatus', 'N/A')
+        status_info = self._get_status_style(status)
+        
+        status_badge = ctk.CTkLabel(
+            top_row,
+            text=status_info['text'],
+            font=("Segoe UI", 9, "bold"),
+            text_color=status_info['text_color'],
+            fg_color=status_info['bg_color'],
+            corner_radius=4,
+            height=24,
+            padx=8
+        )
+        status_badge.pack(side="right")
+        
+        # Divider
+        divider = ctk.CTkFrame(
+            content,
+            fg_color=self.colors.get('border', '#2a2a2a'),
+            height=1
+        )
+        divider.pack(fill="x", pady=(10, 8))
+        
+        # Bottom row: Times
+        bottom_row = ctk.CTkFrame(content, fg_color="transparent")
+        bottom_row.pack(fill="x")
+        
+        # Check-in time
+        check_in = self._format_time(result.get('checkInTime', ''))
+        self._add_time_item(bottom_row, "IN", check_in, "left")
+        
+        # Check-out time
+        check_out = self._format_time(result.get('checkOutTime', ''))
+        self._add_time_item(bottom_row, "OUT", check_out, "right")
+        
+        # Department (middle)
+        dept = result.get('department', '')
+        if dept:
+            dept_label = ctk.CTkLabel(
+                bottom_row,
+                text=dept,
+                font=("Segoe UI", 9),
+                text_color=self.colors.get('text_muted', '#737373')
+            )
+            dept_label.pack(expand=True)
+    
+    def _add_time_item(self, parent, label, value, side):
+        """Add time display item"""
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.pack(side=side)
+        
+        ctk.CTkLabel(
+            frame,
+            text=label,
+            font=("Segoe UI", 9),
+            text_color=self.colors.get('text_muted', '#737373')
+        ).pack(side="left")
+        
+        ctk.CTkLabel(
+            frame,
+            text=value,
+            font=("Segoe UI", 10, "bold"),
+            text_color=self.colors.get('text_secondary', '#a3a3a3')
+        ).pack(side="left", padx=(4, 0))
+    
+    def _get_status_style(self, status):
+        """Get status styling"""
+        styles = {
+            'ON_TIME': {
+                'text': 'On Time',
+                'bg_color': self.colors.get('success_bg', '#052e16'),
+                'text_color': self.colors.get('accent_green', '#22c55e')
+            },
+            'LATE': {
+                'text': 'Late',
+                'bg_color': self.colors.get('warning_bg', '#422006'),
+                'text_color': self.colors.get('accent_orange', '#f59e0b')
+            },
+            'EARLY_LEAVE': {
+                'text': 'Early Leave',
+                'bg_color': self.colors.get('warning_bg', '#422006'),
+                'text_color': self.colors.get('accent_orange', '#f59e0b')
+            },
+            'LATE_EARLY_LEAVE': {
+                'text': 'Late & Early',
+                'bg_color': self.colors.get('error_bg', '#450a0a'),
+                'text_color': self.colors.get('accent_red', '#ef4444')
+            },
+            'FULL_TIME': {
+                'text': 'Full Time',
+                'bg_color': self.colors.get('success_bg', '#052e16'),
+                'text_color': self.colors.get('accent_green', '#22c55e')
+            },
+            'ABSENT': {
+                'text': 'Absent',
+                'bg_color': self.colors.get('error_bg', '#450a0a'),
+                'text_color': self.colors.get('accent_red', '#ef4444')
+            },
+        }
+        return styles.get(status, {
+            'text': status or 'N/A',
+            'bg_color': self.colors.get('bg_card', '#1c1c1c'),
+            'text_color': self.colors.get('text_muted', '#737373')
+        })
     
     def _format_time(self, time_str):
-        """Định dạng chuỗi thời gian để hiển thị"""
+        """Format time string"""
         if not time_str:
-            return '--'
+            return '--:--'
         try:
             if 'T' in time_str:
-                return time_str.split('T')[1][:8]
-            return time_str
+                return time_str.split('T')[1][:5]
+            return time_str[:5]
         except:
-            return '--'
+            return '--:--'
     
-    def _calculate_work_duration(self, check_in, check_out):
-        """Tính thời gian làm việc"""
-        if not check_in or not check_out:
-            return "--"
+    def clear_all_history(self):
+        """Clear all history"""
+        self.user_history.clear()
         
-        try:
-            # Phân tích chuỗi đơn giản hóa
-            in_str = check_in.split('T')[1][:8] if 'T' in check_in else check_in
-            out_str = check_out.split('T')[1][:8] if 'T' in check_out else check_out
-            
-            in_time = datetime.strptime(in_str, "%H:%M:%S")
-            out_time = datetime.strptime(out_str, "%H:%M:%S")
-            duration = out_time - in_time
-            
-            hours = duration.seconds // 3600
-            minutes = (duration.seconds % 3600) // 60
-            return f"{hours}h {minutes}m"
-        except:
-            return "--"
+        # Clear cards
+        for widget in self.scroll_frame.winfo_children():
+            if widget != self.empty_label:
+                widget.destroy()
+        
+        # Show empty state
+        self.empty_label.pack(expand=True, pady=40)
+        
+        # Reset counter
+        self.counter_badge.configure(text="0")
+        
+        # Reset footer
+        self.footer_label.configure(text="Ready for check-in")
     
-    def _calculate_late_minutes(self, shift_start, check_in):
-        """Tính số phút trễ"""
-        if not shift_start or not check_in:
-            return 0
-        
-        try:
-            shift_time = datetime.strptime(shift_start, "%H:%M")
-            in_str = check_in.split('T')[1][:5] if 'T' in check_in else check_in[:5]
-            actual_in = datetime.strptime(in_str, "%H:%M")
-            
-            if actual_in > shift_time:
-                return (actual_in - shift_time).seconds // 60
-        except:
-            pass
-        return 0
+    def clear_user_info(self):
+        """Alias for clear_all_history"""
+        self.clear_all_history()
     
-    def _update_avatar(self, name):
-        """Cập nhật avatar với chữ cái đầu và màu dựa trên tên"""
-        initial = name[0].upper() if name else "?"
-        # Tạo màu nhất quán từ tên
-        name_hash = sum(ord(c) for c in name) % 6
-        avatar_colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4']
-        avatar_color = avatar_colors[name_hash]
-        
-        self.avatar_label.config(text=initial, bg=avatar_color, fg="white")
-    
-    def _update_status_badge(self, status):
-        """Cập nhật nhãn trạng thái với mã màu"""
-        status_colors = {
-            'ON_TIME': (self.colors['accent_green'], 'ĐÚNG GIỜ'),
-            'LATE': (self.colors['accent_orange'], 'TRỄ'),
-            'EARLY_LEAVE': (self.colors['accent_orange'], 'VỀ SỚM'),
-            'LATE_EARLY_LEAVE': (self.colors['accent_red'], 'TRỄ & VỀ SỚM'),
-            'FULL_TIME': (self.colors['accent_green'], 'ĐỦ GIỜ'),
-            'HALF_DAY': (self.colors['accent_orange'], 'NỬA NGÀY'),
-            'ABSENT': (self.colors['accent_red'], 'VẮNG MẶT'),
-        }
-        
-        color, text = status_colors.get(status, (self.colors['bg_card_light'], status))
-        self.user_status_badge.config(text=text, bg=color, fg="white")
-    
-    def _update_last_action(self, check_out, check_in_display, check_out_display, late_minutes):
-        """Cập nhật hành động cuối với thông tin chi tiết hơn"""
-        if check_out and check_out != '--':
-            action_type = "Đã check-out"
-            action_time = check_out_display
-        else:
-            action_type = "Đã check-in"
-            action_time = check_in_display
-        
-        if late_minutes > 0:
-            self.last_action_label.config(
-                text=f"{action_type} lúc {action_time}\n(Trễ {late_minutes} phút)",
-                fg=self.colors['accent_orange']
-            )
-        else:
-            self.last_action_label.config(
-                text=f"{action_type} lúc {action_time}",
-                fg=self.colors['accent_green']
-            )
+    def reset_user_info(self):
+        """Alias for clear_all_history"""
+        self.clear_all_history()

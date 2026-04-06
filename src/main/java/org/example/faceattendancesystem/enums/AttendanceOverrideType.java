@@ -7,8 +7,8 @@ public enum AttendanceOverrideType {
     MANUAL_ENTRY("Manual Entry"),
     LEAVE_ADJUSTMENT("Leave Adjustment"),
     CORRECTION("Correction"),
-    EXCUSE_LATE("Excuse Late"),  // ✅ THÊM MỚI
-    OT("Overtime");  // ✅ THÊM MỚI
+    EXCUSE_LATE("Excuse Late"),  //  THÊM MỚI
+    OT("Overtime");  //  THÊM MỚI
 
     private final String description;
 

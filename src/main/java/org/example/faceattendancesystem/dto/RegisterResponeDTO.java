@@ -1,4 +1,5 @@
 package org.example.faceattendancesystem.dto;
+
 import org.example.faceattendancesystem.entity.Users;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,6 +21,6 @@ public class RegisterResponeDTO {
     private String role; // mapper set user.getRole().name()
     private Boolean status;
     private String employeeCode;
-    private String levelName;          // Cấp bậc
-    private String negotiatedSalary;    // Lương (có thể null)
+    private String levelName; // Cấp bậc
+    // private String negotiatedSalary; // Lương (có thể null)
 }

@@ -1,166 +1,146 @@
-
-"""Camera display panel with stats and tips."""
-
-import tkinter as tk
-from PIL import Image, ImageTk
+import customtkinter as ctk
+from PIL import Image
 import cv2
 
 class CameraPanelComponent:
-    """Camera display panel with stats and tips"""
-    
     def __init__(self, parent, colors):
         self.colors = colors
         self.setup_panel(parent)
     
     def setup_panel(self, parent):
-        """Setup camera display panel"""
-        # ==================== HEADER ====================
-        header = tk.Frame(parent, bg=self.colors['bg_card'])
-        header.pack(fill=tk.X, padx=20, pady=15)
+        self.container = ctk.CTkFrame(parent, fg_color=self.colors.get('bg_card', '#1c1c1c'))
+        self.container.pack(fill="both", expand=True, padx=15, pady=15)
         
-        tk.Label(
-            header, 
-            text="📹 LIVE CAMERA FEED", 
-            font=("Segoe UI", 12, "bold"),
-            bg=self.colors['bg_card'], 
-            fg=self.colors['text_primary']
-        ).pack(side=tk.LEFT)
+        # Header
+        header = ctk.CTkFrame(self.container, fg_color="transparent", height=50)
+        header.pack(fill="x", padx=16, pady=(10, 5))
         
-        # Stats frame (FPS, Detection count, etc.)
-        self.stats_frame = tk.Frame(header, bg=self.colors['bg_card'])
-        self.stats_frame.pack(side=tk.RIGHT)
+        ctk.CTkLabel(header, text="Live Feed", font=("Segoe UI", 16, "bold"), 
+                     text_color="white").pack(side="left")
         
-        # FPS label
-        self.fps_label = tk.Label(
-            self.stats_frame,
-            text="FPS: --",
-            font=("Segoe UI", 9),
-            bg=self.colors['bg_card'],
-            fg=self.colors['text_secondary']
-        )
-        self.fps_label.pack(side=tk.LEFT, padx=5)
+        stats = ctk.CTkFrame(header, fg_color="transparent")
+        stats.pack(side="right")
         
-        # Detection count label
-        self.detection_label = tk.Label(
-            self.stats_frame,
-            text="Detection: 0/5",
-            font=("Segoe UI", 9),
-            bg=self.colors['bg_card_light'],
-            fg=self.colors['text_primary'],
-            padx=8,
-            pady=2
-        )
-        self.detection_label.pack(side=tk.LEFT, padx=5)
+        # 1. Badge Kết Quả (Check-in Success/Fail)
+        self.result_frame = ctk.CTkFrame(stats, fg_color="transparent") 
         
-        # Cooldown label
-        self.cooldown_label = tk.Label(
-            self.stats_frame,
-            text="Ready",
-            font=("Segoe UI", 9),
-            bg=self.colors['accent_green'],
-            fg="white",
-            padx=8,
-            pady=2
-        )
-        self.cooldown_label.pack(side=tk.LEFT, padx=5)
+        self.result_badge = ctk.CTkLabel(self.result_frame, text="", font=("Segoe UI", 13, "bold"),
+                                         text_color="white", fg_color="transparent", 
+                                         corner_radius=6, height=28, padx=12)
+        self.result_badge.pack(side="left", padx=(0, 5))
         
-        # ==================== CAMERA DISPLAY AREA ====================
-        camera_frame = tk.Frame(parent, bg='black')
-        camera_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
+        self.result_name = ctk.CTkLabel(self.result_frame, text="", font=("Segoe UI", 13),
+                                        text_color="white")
+        self.result_name.pack(side="left")
+
+        # 2. FPS - REMOVED as per request
+        # self.fps_label = ctk.CTkLabel(stats, text="-- FPS", font=("Segoe UI", 12), text_color="gray")
+        # self.fps_label.pack(side="left", padx=10)
         
-        # Camera canvas - TỰ ĐỘNG FULL SIZE
-        self.camera_canvas = tk.Label(
-            camera_frame,
-            bg='black',
-            text="📷 Camera Ready\n\nPress 'Start Auto Check-in/out' to begin",
-            font=("Segoe UI", 14),
-            fg='white'
-        )
-        self.camera_canvas.pack(fill=tk.BOTH, expand=True)
+        # 3. Trạng thái (Verify 1/4...)
+        self.status_label = ctk.CTkLabel(stats, text="Ready", font=("Segoe UI", 13, "bold"), text_color="gray")
+        self.status_label.pack(side="left", padx=10)
         
-        # ==================== TIPS PANEL ====================
-        tips_frame = tk.Frame(parent, bg=self.colors['bg_card_light'])
-        tips_frame.pack(fill=tk.X, padx=20, pady=(0, 15))
+        # 4. Thanh Tiến Trình (To hơn)
+        self.progress = ctk.CTkProgressBar(stats, width=200, height=16, corner_radius=8)
+        self.progress.set(0)
+        self.progress.pack(side="left", padx=5)
         
-        tk.Label(
-            tips_frame, 
-            text="💡 Tips: Good lighting • Face camera directly • Stay still 1-2 seconds • Remove glasses if needed",
-            font=("Segoe UI", 9),
-            bg=self.colors['bg_card_light'], 
-            fg=self.colors['text_secondary'],
-            pady=8
-        ).pack()
-    
+        # Camera Area
+        cam_frame = ctk.CTkFrame(self.container, fg_color="black")
+        cam_frame.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        self.canvas = ctk.CTkLabel(cam_frame, text="", fg_color="transparent")
+        self.canvas.pack(fill="both", expand=True)
+        
+        self.placeholder = ctk.CTkLabel(self.canvas, text="Camera Stopped", font=("Segoe UI", 20), text_color="gray")
+        self.placeholder.place(relx=0.5, rely=0.5, anchor="center")
+
     def display_frame(self, frame):
-        """Display camera frame with auto-scaling"""
-        if frame is None:
-            return
-        
+        if frame is None: return
         try:
-            # Get canvas size
-            canvas_width = self.camera_canvas.winfo_width()
-            canvas_height = self.camera_canvas.winfo_height()
+            if self.placeholder.winfo_ismapped(): self.placeholder.place_forget()
             
-            # Nếu canvas chưa render, dùng default
-            if canvas_width <= 1:
-                canvas_width = 640
-                canvas_height = 480
+            # Convert & Resize
+            img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            h, w, _ = img.shape
+            c_w = self.canvas.winfo_width()
+            c_h = self.canvas.winfo_height()
             
-            # Convert BGR to RGB
-            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            img = Image.fromarray(frame_rgb)
+            if c_w > 10 and c_h > 10:
+                scale = min(c_w/w, c_h/h)
+                nw, nh = int(w*scale), int(h*scale)
+                img = cv2.resize(img, (nw, nh))
             
-            # Calculate aspect ratio
-            img_width, img_height = img.size
-            scale = min(canvas_width/img_width, canvas_height/img_height)
-            
-            # Resize giữ tỷ lệ
-            new_width = int(img_width * scale)
-            new_height = int(img_height * scale)
-            img = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-            
-            # Convert to PhotoImage
-            photo = ImageTk.PhotoImage(image=img)
-            
-            # Update canvas
-            self.camera_canvas.configure(image=photo, text="")
-            self.camera_canvas.image = photo
-            
-        except Exception as e:
-            print(f"❌ Display error: {e}")
-    
-    def update_stats(self, fps=None, detection_count=None, cooldown_remaining=None):
-        """Update camera stats labels"""
-        if fps is not None:
-            self.fps_label.config(text=f"FPS: {fps:.1f}")
+            pil_img = Image.fromarray(img)
+            ctk_img = ctk.CTkImage(light_image=pil_img, size=(pil_img.width, pil_img.height))
+            self.canvas.configure(image=ctk_img)
+            self.canvas.image = ctk_img
+        except: pass
+
+    def update_stats(self, fps=0, step=0, max_steps=4, verified=False, sus=0, result=None, user_name="", temporal_progress=0.0, temporal_frames=0):
+        # self.fps_label.configure(text=f"{int(fps)} FPS") # REMOVED as per request
         
-        if detection_count is not None:
-            min_detections = 5  # Should be passed as parameter
-            self.detection_label.config(
-                text=f"Detection: {detection_count}/{min_detections}",
-                bg=self.colors['accent_cyan'] if detection_count < min_detections else self.colors['accent_green']
-            )
-        
-        if cooldown_remaining is not None:
-            if cooldown_remaining > 0:
-                self.cooldown_label.config(
-                    text=f"Wait: {cooldown_remaining:.1f}s",
-                    bg=self.colors['accent_orange'], fg="white"
-                )
+        val = 0.0
+        if verified:
+            val = 1.0
+            col = self.colors.get('accent_green', '#00ff00')
+            self.status_label.configure(text="VERIFIED ", text_color=col)
+        else:
+            if temporal_progress > 0:
+                val = min(temporal_progress, 0.95)
+                col = self.colors.get('accent_cyan', '#00ccff')
+                txt = f"Analyzing {int(temporal_progress * 100)}%"
+                if sus > 0: txt += f" (Sus:{sus})"
+                self.status_label.configure(text=txt, text_color="cyan")
+            elif step > 0:
+                if max_steps > 0: val = min(step / max_steps, 0.95)
+                col = self.colors.get('accent_blue', '#0099ff')
+                txt = f"Verifying {step}/{max_steps}"
+                if sus > 0: txt += f" (Sus:{sus})"
+                self.status_label.configure(text=txt, text_color="orange")
             else:
-                self.cooldown_label.config(
-                    text="Ready",
-                    bg=self.colors['accent_green'], fg="white"
-                )
-    
-    def reset_camera_display(self, message="📷 Camera stopped"):
-        """Reset camera display to default state"""
-        self.camera_canvas.config(
-            image='', 
-            text=f"{message}\n\nClick 'Start Auto Check-in/out' to resume"
-        )
+                val = 0.0
+                col = self.colors.get('accent_orange', '#ff9900')
+                self.status_label.configure(text="Detecting Face...", text_color="orange")
+                
+        self.progress.set(val)
+        self.progress.configure(progress_color=col)
         
-        # Reset stats
-        self.fps_label.config(text="FPS: --")
-        self.detection_label.config(text="Detection: 0/5", bg=self.colors['bg_card_light'])
-        self.cooldown_label.config(text="Ready", bg=self.colors['accent_green'])
+        if result == "success":
+            self.result_badge.configure(text="✔ SUCCESS", fg_color="green")
+            self.result_name.configure(text=user_name)
+            self.result_frame.pack(side="left", padx=10)
+        elif result == "failed":
+            self.result_badge.configure(text=" FAILED", fg_color="red")
+            self.result_name.configure(text="") 
+            self.result_frame.pack(side="left", padx=10)
+        elif result == "reset":
+            self.result_frame.pack_forget()
+
+    def reset_display(self):
+        """Xóa màn hình camera thành màu đen ngay lập tức"""
+        
+        # 1. Lấy kích thước hiện tại
+        w = self.canvas.winfo_width()
+        h = self.canvas.winfo_height()
+        
+        # Fallback nếu chưa render xong
+        if w < 10: w = 640
+        if h < 10: h = 480
+            
+        # 2. Tạo một ảnh MÀU ĐEN (Black Image)
+        black_img = Image.new('RGB', (w, h), (0, 0, 0))
+        ctk_img = ctk.CTkImage(light_image=black_img, size=(w, h))
+        
+        # 3. Gán ảnh đen vào canvas để đè lên frame cũ
+        self.canvas.configure(image=ctk_img)
+        self.canvas.image = ctk_img 
+        
+        # 4. Hiển thị chữ "Camera Stopped"
+        self.placeholder.place(relx=0.5, rely=0.5, anchor="center")
+        
+        # 5. Reset các chỉ số
+        self.progress.set(0)
+        self.status_label.configure(text="Ready", text_color="gray")
+        self.result_frame.pack_forget()

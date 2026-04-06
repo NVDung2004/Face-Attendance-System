@@ -1,4 +1,5 @@
 package org.example.faceattendancesystem.entity;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -9,6 +10,7 @@ import org.example.faceattendancesystem.enums.Status;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;// Dùng để import tạo time/day/month/year
+import java.util.ArrayList;
 import java.util.List;
 
 @Getter//Tạo phương thức getter(); hiển thị dữ liệu
@@ -27,25 +29,25 @@ public class Users {
     @GeneratedValue(strategy = GenerationType.UUID)  //Dùng để xác định đâu là PK (primary key)// Hệ thống tự động sinh số sau khi mỗi record được tạo ra
     @Column(name = "user_id")
     private String userId;
-    @ManyToOne(fetch = FetchType.LAZY)// Xác định class mình đang gọi là Many sẽ trỏ đến class mình đang muốn tơií là One, nôm na là Table(đang gọi) Many----One(Table mình đang hướng tới)
+    @ManyToOne(fetch = FetchType.EAGER)// Xác định class mình đang gọi là Many sẽ trỏ đến class mình đang muốn tơií là One, nôm na là Table(đang gọi) Many----One(Table mình đang hướng tới)
     @JoinColumn(name = "position_id")//Tạo khoá ngoại(FK) ở bên class này
     private Positions position;// Gọi objects của class mình đang muốn trỏ đến hay còn có thể goiị là Table
 
     // Một User có nhiều AttendanceLog
 // mappedBy = "user" nghĩa là FK nằm ở bảng AttendanceLog
 
-    @OneToMany(mappedBy = "user")
-    private List<OtRequests> createdOtRequests;
+//    @OneToMany(mappedBy = "user")
+//    private List<OtRequests> createdOtRequests;
 
-    @OneToMany(mappedBy = "user")
-
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @JsonIgnore
     // Một User có nhiều bản ghi chấm công.
     // mappedBy = "user" -> khóa ngoại user_id nằm bên bảng AttendanceLog tức là biến tham chiéu mà objects của bên attend đang trỏ tới để lấy PK
     private List<AttendanceLog> attendanceLogs; // Danh sách toàn bộ bản ghi chấm công của User này
 
     //nếu user check-in/check-out 3 lần, Hibernate sẽ tạo ra 3 object AttendanceLog → attendanceLogs sẽ có 3 phần tử.
-    @OneToMany(mappedBy = "approver")
-    private List<OtRequests> approvedOtRequests;
+//    @OneToMany(mappedBy = "approver")
+//    private List<OtRequests> approvedOtRequests;
 
 
     /** 2.Nhóm về thông tin đăng nhâp */
@@ -85,18 +87,21 @@ public class Users {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "job_level_id")
     private JobLevel jobLevel;            // Cấp bậc + lương khung lương
-    @Column(name = "current_adjustment_month")
-    private BigDecimal currentAdjustment = BigDecimal.ZERO;
-
-    @Column(name = "current_adjustment_reason")
-    private String currentAdjustmentReason;
-
-    @Column(name = "adjustment_month")
-    private Integer adjustmentMonth;
-
-    @Column(name = "adjustment_year")
-    private Integer adjustmentYear;
-
-    @Column(name = "negotiated_salary", precision = 15, scale = 2)
-    private BigDecimal negotiatedSalary;  // Lương thật sự (có thể khác khung)
+//    @Column(name = "current_adjustment_month")
+//    private BigDecimal currentAdjustment = BigDecimal.ZERO;
+//
+//    @Column(name = "current_adjustment_reason")
+//    private String currentAdjustmentReason;
+//
+//    @Column(name = "adjustment_month")
+//    private Integer adjustmentMonth;
+//
+//    @Column(name = "adjustment_year")
+//    private Integer adjustmentYear;
+//
+//    @Column(name = "negotiated_salary", precision = 15, scale = 2)
+//    private BigDecimal negotiatedSalary;  // Lương thật sự (có thể khác khung)
+@OneToMany(mappedBy = "users", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+private List<FaceVector> faceVectors = new ArrayList<>();
+    // 👆 Tên biến là "faceVectors" thì mới có hàm "getFaceVectors()"
 }

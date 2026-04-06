@@ -30,7 +30,7 @@ class PositionAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} positions")
+            print(f" Found {len(data)} positions")
             
             for pos in data:
                 print(f"  • {pos.get('name')} (ID: {pos.get('positionId')}) - Dept: {pos.get('departmentName')}")
@@ -39,10 +39,10 @@ class PositionAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return []
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return []
     
     def get_position_by_id(self, position_id: int) -> Optional[Dict[str, Any]]:
@@ -66,17 +66,17 @@ class PositionAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Position found: {data.get('name')}")
+            print(f" Position found: {data.get('name')}")
             print(f"  Department: {data.get('departmentName')}")
             
             return data
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     # ============ ADMIN CRUD OPERATIONS ============
@@ -108,7 +108,7 @@ class PositionAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Position created successfully")
+            print(f" Position created successfully")
             print(f"  ID: {data.get('positionId')}")
             print(f"  Name: {data.get('name')}")
             print(f"  Department: {data.get('departmentName')}")
@@ -117,10 +117,10 @@ class PositionAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     def update_position(self, position_id: int, name: str, department_id: int) -> Optional[Dict[str, Any]]:
@@ -151,7 +151,7 @@ class PositionAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Position updated successfully")
+            print(f" Position updated successfully")
             print(f"  Name: {data.get('name')}")
             print(f"  Department: {data.get('departmentName')}")
             
@@ -159,10 +159,10 @@ class PositionAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     def delete_position(self, position_id: int) -> bool:
@@ -185,13 +185,13 @@ class PositionAPI(BaseAPIClient):
             response = requests.delete(url, headers=self._get_headers(), timeout=10)
             response.raise_for_status()
             
-            print(f"✓ Position deleted successfully")
+            print(f" Position deleted successfully")
             return True
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return False
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return False

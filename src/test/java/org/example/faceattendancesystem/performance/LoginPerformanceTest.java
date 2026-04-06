@@ -32,7 +32,7 @@
 //                    request.setPassword("Password123"); // mật khẩu
 //                    userService.login(request);
 //                } catch (Exception e) {
-//                    System.out.println("❌ Lỗi login user" + userId + ": " + e.getMessage());
+//                    System.out.println(" Lỗi login user" + userId + ": " + e.getMessage());
 //                }
 //            });
 //        }
@@ -41,6 +41,6 @@
 //        executor.awaitTermination(60, TimeUnit.SECONDS);
 //
 //        long end = System.currentTimeMillis();
-//        System.out.println("✅ Test hoàn tất. Tổng thời gian: " + (end - start) + "ms");
+//        System.out.println(" Test hoàn tất. Tổng thời gian: " + (end - start) + "ms");
 //    }
 //}

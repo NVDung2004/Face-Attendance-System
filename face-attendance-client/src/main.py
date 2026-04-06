@@ -1,4 +1,7 @@
 import cv2
+import customtkinter as ctk
+from app.components.admin_left_panel import AdminLeftPanelComponent
+from app.components.employee_left_panel import EmployeeLeftPanelComponent
 import numpy as np
 import time
 import winsound
@@ -13,30 +16,35 @@ from api_client import APIClient
 
 
 class FaceAttendanceGUI:
-    def __init__(self):
-        self.root = tk.Tk()
-        self.root.title("Face Attendance System - Professional")
-        self.root.geometry("1700x1000")
-        self.root.configure(bg="#0f172a")
-        self.root.minsize(1400, 800)
-        
-        # Color scheme - Modern dark theme
-        self.colors = {
-            'bg_dark': '#0f172a',
-            'bg_card': '#1e293b',
-            'bg_card_light': '#334155',
-            'accent_blue': '#3b82f6',
-            'accent_green': '#10b981',
-            'accent_red': '#ef4444',
-            'accent_orange': '#f59e0b',
-            'accent_purple': '#8b5cf6',
-            'accent_cyan': '#06b6d4',
-            'accent_pink': '#ec4899',
-            'text_primary': '#f8fafc',
-            'text_secondary': '#94a3b8',
-            'text_muted': '#64748b',
-            'border': '#334155',
-            'success': '#22c55e',
+    def setup_ui(self):
+        """Setup main UI with modern glassmorphism design"""
+        # Main container
+        main_container = ctk.CTkFrame(self.root, fg_color=self.colors['bg_dark'])
+        main_container.pack(fill=ctk.BOTH, expand=True)
+        # Header
+        self.setup_header(main_container)
+        # Content area
+        content = ctk.CTkFrame(main_container, fg_color=self.colors['bg_dark'])
+        content.pack(fill=ctk.BOTH, expand=True, padx=20, pady=(0, 20))
+        # Admin panel
+        admin_panel = ctk.CTkFrame(content, fg_color=self.colors['bg_card'], width=340)
+        admin_panel.pack(side=ctk.LEFT, fill=ctk.Y, padx=(0, 10))
+        admin_panel.pack_propagate(False)
+        self.admin_left_panel = AdminLeftPanelComponent(admin_panel, self.colors, self)
+        # Employee panel
+        employee_panel = ctk.CTkFrame(content, fg_color=self.colors['bg_card'], width=340)
+        employee_panel.pack(side=ctk.LEFT, fill=ctk.Y, padx=(0, 10))
+        employee_panel.pack_propagate(False)
+        self.employee_left_panel = EmployeeLeftPanelComponent(employee_panel, self.colors, self)
+        # Center panel - Camera
+        center_panel = tk.Frame(content, bg=self.colors['bg_card'])
+        center_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 15))
+        self.setup_camera_panel(center_panel)
+        # Right panel - User Info (NEW!)
+        right_panel = tk.Frame(content, bg=self.colors['bg_card'], width=320)
+        right_panel.pack(side=tk.RIGHT, fill=tk.Y)
+        right_panel.pack_propagate(False)
+        self.setup_user_info_panel(right_panel)
             'warning': '#eab308',
         }
         
@@ -53,7 +61,7 @@ class FaceAttendanceGUI:
         
         # Cooldown tracking
         self.last_successful_operation = {}
-        self.cooldown_duration = 4
+        self.cooldown_duration = 1.5
         self.face_detection_buffer = {}
         self.min_stable_detections = 5
         self.processing_lock = Lock()
@@ -64,81 +72,7 @@ class FaceAttendanceGUI:
         
         # UI State
         self.current_mode = None
-        self.last_result = None
-        self.last_result_time = 0
-        self.consecutive_detections = 0
-        self.last_process_time = 0
-        
-        # User detail panel state
-        self.current_user_info = None
-        
-        # Setup UI
-        self.setup_styles()
-        self.setup_ui()
-        self.detect_cameras_async()
-        
-    def setup_styles(self):
-        """Setup ttk styles"""
-        style = ttk.Style()
-        style.theme_use('clam')
-        
-        # Configure custom styles
-        style.configure('Dark.TFrame', background=self.colors['bg_dark'])
-        style.configure('Card.TFrame', background=self.colors['bg_card'])
-        style.configure('CardLight.TFrame', background=self.colors['bg_card_light'])
-        
-    def create_rounded_rectangle(self, canvas, x1, y1, x2, y2, radius=20, **kwargs):
-        """Draw a rounded rectangle on canvas"""
-        points = [
-            x1 + radius, y1, x1 + radius, y1,
-            x2 - radius, y1, x2 - radius, y1,
-            x2, y1, x2, y1 + radius,
-            x2, y1 + radius, x2, y2 - radius,
-            x2, y2 - radius, x2, y2,
-            x2 - radius, y2, x2 - radius, y2,
-            x1 + radius, y2, x1 + radius, y2,
-            x1, y2, x1, y2 - radius,
-            x1, y2 - radius, x1, y1 + radius,
-            x1, y1 + radius, x1, y1
-        ]
-        return canvas.create_polygon(points, smooth=True, **kwargs)
-
-    def create_logo(self, size=60):
-        """Create modern logo"""
-        logo_img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(logo_img)
-        
-        # Draw gradient-like circle
-        draw.ellipse([0, 0, size-1, size-1], fill='#3b82f6')
-        draw.ellipse([3, 3, size-4, size-4], fill='#1e293b')
-        
-        # Face icon
-        center = size // 2
-        face_size = size // 3
-        draw.ellipse([center-face_size, center-face_size-5, 
-                     center+face_size, center+face_size-5], 
-                    outline='#3b82f6', width=2)
-        
-        # Eyes
-        eye_y = center - 8
-        draw.ellipse([center-10, eye_y, center-5, eye_y+5], fill='#3b82f6')
-        draw.ellipse([center+5, eye_y, center+10, eye_y+5], fill='#3b82f6')
-        
-        # Smile
-        draw.arc([center-8, center-2, center+8, center+10], 
-                0, 180, fill='#3b82f6', width=2)
-        
-        return ImageTk.PhotoImage(logo_img)
-        
-    def setup_ui(self):
-        """Setup main UI with modern glassmorphism design"""
-        # Main container
-        main_container = tk.Frame(self.root, bg=self.colors['bg_dark'])
-        main_container.pack(fill=tk.BOTH, expand=True)
-        
-        # Header
-        self.setup_header(main_container)
-        
+        # Đã thay thế bằng hai panel riêng biệt, không cần setup_left_panel nữa
         # Content area
         content = tk.Frame(main_container, bg=self.colors['bg_dark'])
         content.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
@@ -185,10 +119,7 @@ class FaceAttendanceGUI:
                         bg=self.colors['bg_card'], fg=self.colors['text_primary'])
         title.pack(anchor=tk.W)
         
-        subtitle = tk.Label(title_frame, text="Smart Check-in System", 
-                           font=("Segoe UI", 10), 
-                           bg=self.colors['bg_card'], fg=self.colors['text_muted'])
-        subtitle.pack(anchor=tk.W)
+        # Removed subtitle for cleaner header
         
         # Right - Status badges
         right_header = tk.Frame(header, bg=self.colors['bg_card'])
@@ -202,14 +133,14 @@ class FaceAttendanceGUI:
         self.camera_badge.pack(side=tk.LEFT, padx=5)
         
         # Login status badge
-        self.login_badge = tk.Label(right_header, text="👤 Not logged in", 
+        self.login_badge = tk.Label(right_header, text=" Not logged in", 
                                    font=("Segoe UI", 9, "bold"),
                                    bg=self.colors['bg_card_light'], fg=self.colors['text_secondary'],
                                    padx=12, pady=4)
         self.login_badge.pack(side=tk.LEFT, padx=5)
         
         # Mode status badge
-        self.mode_badge = tk.Label(right_header, text="⏸️ Idle", 
+        self.mode_badge = tk.Label(right_header, text="Idle", 
                                   font=("Segoe UI", 9, "bold"),
                                   bg=self.colors['bg_card_light'], fg=self.colors['text_secondary'],
                                   padx=12, pady=4)
@@ -250,7 +181,7 @@ class FaceAttendanceGUI:
 
         # ------------- UI SECTIONS BELOW ---------------
         # Quick Actions Section
-        self.create_section_header(scrollable_frame, "⚡ QUICK ACTIONS", self.colors['accent_blue'])
+        self.create_section_header(scrollable_frame, " QUICK ACTIONS", self.colors['accent_blue'])
 
         actions_frame = tk.Frame(scrollable_frame, bg=self.colors['bg_card'])
         actions_frame.pack(fill=tk.X, padx=15, pady=(0, 20))
@@ -259,37 +190,37 @@ class FaceAttendanceGUI:
                                                 self.start_attendance_mode, self.colors['accent_green'], True)
         self.create_action_button(actions_frame, "🧪  Test Camera",
                                 self.test_camera, self.colors['accent_cyan'])
-        self.create_action_button(actions_frame, "🔍  Detect Cameras",
+        self.create_action_button(actions_frame, "  Detect Cameras",
                                 self.detect_cameras_async, self.colors['accent_purple'])
 
         # Employee Section
-        self.create_section_header(scrollable_frame, "👤 EMPLOYEE", self.colors['accent_blue'])
+        self.create_section_header(scrollable_frame, " EMPLOYEE", self.colors['accent_blue'])
 
         emp_frame = tk.Frame(scrollable_frame, bg=self.colors['bg_card'])
         emp_frame.pack(fill=tk.X, padx=15, pady=(0, 20))
 
-        self.create_action_button(emp_frame, "🔑  Employee Login",
+        self.create_action_button(emp_frame, "  Employee Login",
                                 self.employee_login, self.colors['accent_blue'])
-        self.create_action_button(emp_frame, "📋  Request Leave",
+        self.create_action_button(emp_frame, "  Request Leave",
                                 self.request_leave, self.colors['accent_orange'])
-        self.create_action_button(emp_frame, "🔐 Change My Password", 
+        self.create_action_button(emp_frame, " Change My Password", 
                          self.employee_change_password, self.colors['accent_blue'])
 
         # Admin Section
-        self.create_section_header(scrollable_frame, "🔐 ADMIN", self.colors['accent_red'])
+        self.create_section_header(scrollable_frame, " ADMIN", self.colors['accent_red'])
 
         admin_frame = tk.Frame(scrollable_frame, bg=self.colors['bg_card'])
         admin_frame.pack(fill=tk.X, padx=15, pady=(0, 20))
 
-        self.create_action_button(admin_frame, "🔐  Admin Login",
+        self.create_action_button(admin_frame, "  Admin Login",
                                 self.admin_login, self.colors['accent_red'])
         self.create_action_button(admin_frame, "📸  Register Face",
                                 self.register_face, self.colors['accent_orange'])
-        self.create_action_button(admin_frame, "⏰  Set Shift Time",
+        self.create_action_button(admin_frame, "  Set Shift Time",
                                 self.set_shift_time, self.colors['accent_purple'])
-        self.create_action_button(admin_frame, "✅  Set Attendance (Single)",
+        self.create_action_button(admin_frame, "  Set Attendance (Single)",
                                 self.set_attendance_single, self.colors['bg_card_light'])
-        self.create_action_button(admin_frame, "📊  Set Attendance (Bulk)",
+        self.create_action_button(admin_frame, "  Set Attendance (Bulk)",
                                 self.set_attendance_bulk, self.colors['bg_card_light'])
         self.create_action_button(admin_frame, "↩️  Reset Single Employee",
                                 self.reset_single, self.colors['accent_pink'])
@@ -297,9 +228,9 @@ class FaceAttendanceGUI:
                                 self.reset_all, self.colors['accent_red'])
         self.create_action_button(admin_frame, "📁  Manage Leaves",
                                 self.manage_leaves, self.colors['accent_cyan'])
-        self.create_action_button(admin_frame, "🔑 Reset Password", 
+        self.create_action_button(admin_frame, " Reset Password", 
                              self.admin_reset_password, self.colors['accent_red'])
-        self.create_action_button(admin_frame, "🔐 Change Password", 
+        self.create_action_button(admin_frame, " Change Password", 
                              self.admin_change_password, self.colors['accent_purple'])
 
         # Bottom actions
@@ -308,7 +239,7 @@ class FaceAttendanceGUI:
 
         self.create_action_button(bottom_frame, "🚪  Logout",
                                 self.logout, self.colors['bg_card_light'])
-        self.create_action_button(bottom_frame, "❌  Exit Application",
+        self.create_action_button(bottom_frame, "  Exit Application",
                                 self.exit_app, self.colors['accent_red'])
 
         
@@ -417,7 +348,7 @@ class FaceAttendanceGUI:
         tips_frame = tk.Frame(parent, bg=self.colors['bg_card_light'])
         tips_frame.pack(fill=tk.X, padx=20, pady=(0, 15))
         
-        tk.Label(tips_frame, text="💡 Tips: Good lighting • Face camera directly • Stay still 1-2 seconds • Remove glasses if needed",
+        tk.Label(tips_frame, text=" Tips: Good lighting • Face camera directly • Stay still 1-2 seconds • Remove glasses if needed",
                 font=("Segoe UI", 9),
                 bg=self.colors['bg_card_light'], fg=self.colors['text_secondary'],
                 pady=8).pack()
@@ -428,7 +359,7 @@ class FaceAttendanceGUI:
         header = tk.Frame(parent, bg=self.colors['bg_card'])
         header.pack(fill=tk.X, padx=15, pady=15)
         
-        tk.Label(header, text="👤 RECOGNIZED USER", 
+        tk.Label(header, text=" RECOGNIZED USER", 
                 font=("Segoe UI", 11, "bold"),
                 bg=self.colors['bg_card'], fg=self.colors['text_primary']).pack(anchor=tk.W)
         
@@ -437,7 +368,7 @@ class FaceAttendanceGUI:
         self.avatar_frame.pack(fill=tk.X, padx=15, pady=10)
         
         self.avatar_label = tk.Label(self.avatar_frame, 
-                                    text="👤",
+                                    text="",
                                     font=("Segoe UI", 48),
                                     bg=self.colors['bg_card_light'],
                                     fg=self.colors['text_muted'],
@@ -475,8 +406,8 @@ class FaceAttendanceGUI:
         self.create_info_card("department", "🏢 Department", "--")
         self.create_info_card("check_in", "🕐 Check-in Time", "--")
         self.create_info_card("check_out", "🕐 Check-out Time", "--")
-        self.create_info_card("work_hours", "⏱️ Work Duration", "--")
-        self.create_info_card("date", "📅 Date", "--")
+        self.create_info_card("work_hours", " Work Duration", "--")
+        self.create_info_card("date", " Date", "--")
         
         # Last action indicator
         self.last_action_frame = tk.Frame(parent, bg=self.colors['bg_card'])
@@ -618,7 +549,7 @@ class FaceAttendanceGUI:
 
     def reset_user_info_panel(self):
         """Reset user info panel to default state"""
-        self.avatar_label.config(text="👤",
+        self.avatar_label.config(text="",
                                 bg=self.colors['bg_card_light'],
                                 fg=self.colors['text_muted'])
         self.user_name_label.config(text="Waiting for scan...")
@@ -638,41 +569,41 @@ class FaceAttendanceGUI:
     def update_login_status(self):
         """Update login badge"""
         if self.admin_logged_in:
-            self.login_badge.config(text="🔐 Admin", 
+            self.login_badge.config(text=" Admin", 
                                    bg=self.colors['accent_red'], fg="white")
         elif self.employee_logged_in:
             name = getattr(self.api_client, 'full_name', 'Employee')
-            self.login_badge.config(text=f"👤 {name}", 
+            self.login_badge.config(text=f" {name}", 
                                    bg=self.colors['accent_green'], fg="white")
         else:
-            self.login_badge.config(text="👤 Not logged in", 
+            self.login_badge.config(text=" Not logged in", 
                                    bg=self.colors['bg_card_light'], 
                                    fg=self.colors['text_secondary'])
         
     def detect_cameras_async(self):
         """Enhanced camera detection with better status"""
         def detect():
-            # ✅ Update status badge instead of camera_label
-            self.mode_badge.config(text="🔍 Detecting...", bg=self.colors['accent_orange'])
+            #  Update status badge instead of camera_label
+            self.mode_badge.config(text="Detecting...", bg=self.colors['accent_orange'])
             
             # Try camera 1 first
-            cap = cv2.VideoCapture(1)
+            cap = cv2.VideoCapture(0)
             if cap.isOpened():
                 ret, frame = cap.read()
                 if ret:
                     self.selected_camera = 1
                     h, w = frame.shape[:2]
                     
-                    # ✅ SỬA: Dùng mode_badge thay vì camera_label
-                    self.mode_badge.config(text=f"📷 Camera 1 ({w}x{h})", 
+                    #  SỬA: Dùng mode_badge thay vì camera_label
+                    self.mode_badge.config(text=f"Camera 1 ({w}x{h})", 
                                         bg=self.colors['accent_green'], fg="white")
-                    messagebox.showinfo("Camera", f"✅ Camera 1 detected ({w}x{h})")
+                    messagebox.showinfo("Camera", f" Camera 1 detected ({w}x{h})")
                     cap.release()
                     return
                 cap.release()
             
             # Fallback to other cameras
-            self.mode_badge.config(text="🔍 Scanning...", bg=self.colors['accent_orange'])
+            self.mode_badge.config(text="Scanning...", bg=self.colors['accent_orange'])
             
             available_cameras = []
             for i in range(6):
@@ -689,17 +620,17 @@ class FaceAttendanceGUI:
                 cam_id, (h, w, _) = available_cameras[0]
                 self.selected_camera = cam_id
                 
-                # ✅ Update badges
-                self.mode_badge.config(text=f"📷 Camera {cam_id} ({w}x{h})", 
+                #  Update badges
+                self.mode_badge.config(text=f"Camera {cam_id} ({w}x{h})", 
                                     bg=self.colors['accent_cyan'], fg="white")
-                messagebox.showinfo("Camera", f"✅ Using backup Camera {cam_id} ({w}x{h})")
+                messagebox.showinfo("Camera", f" Using backup Camera {cam_id} ({w}x{h})")
             else:
                 self.selected_camera = None
                 
-                # ✅ Error state
-                self.mode_badge.config(text="❌ No Camera", 
+                #  Error state
+                self.mode_badge.config(text="No Camera", 
                                     bg=self.colors['accent_red'], fg="white")
-                messagebox.showerror("Camera", "❌ No cameras detected!")
+                messagebox.showerror("Camera", " No cameras detected!")
         
         import threading
         threading.Thread(target=detect, daemon=True).start()
@@ -711,7 +642,7 @@ class FaceAttendanceGUI:
         if self.camera_running:
             self.stop_camera()
             self.start_btn.config(text="▶️  Start Auto Check-in/out")
-            self.mode_badge.config(text="⏸️ Idle", 
+            self.mode_badge.config(text="Idle", 
                                   bg=self.colors['bg_card_light'],
                                   fg=self.colors['text_secondary'])
             return
@@ -723,7 +654,7 @@ class FaceAttendanceGUI:
         self.current_mode = "attendance"
         self.camera_running = True
         self.start_btn.config(text="⏹️  Stop Check-in/out")
-        self.mode_badge.config(text="▶️ ACTIVE", 
+        self.mode_badge.config(text="ACTIVE", 
                               bg=self.colors['accent_green'], fg="white")
         Thread(target=self.camera_loop, daemon=True).start()
         
@@ -739,7 +670,7 @@ class FaceAttendanceGUI:
             
         self.current_mode = "test"
         self.camera_running = True
-        self.mode_badge.config(text="🧪 Testing", 
+        self.mode_badge.config(text="Testing", 
                               bg=self.colors['accent_cyan'], fg="white")
         Thread(target=self.camera_loop, daemon=True).start()
         
@@ -749,9 +680,25 @@ class FaceAttendanceGUI:
         if self.camera:
             self.camera.release()
             self.camera = None
+        
+        #  CLEAR ALL CACHES WHEN CAMERA STOPS
+        if hasattr(self, 'face_processor'):
+            self.face_processor.cached_face_bbox = None
+            self.face_processor.cached_face_roi = None
+            self.face_processor.cache_valid_until = 0
+            self.face_processor.last_face_center = None
+            self.face_processor.consecutive_detections = 0
+            self.face_processor.last_result = None
+            self.face_processor.last_result_time = 0
+            self.face_processor.security_lockout_until = 0
+            self.face_processor.lockout_reason = ""
+            self.face_processor.liveness_tracker.reset()
+            self.face_processor.frame_counter = 0
+            print("[CACHE]  All caches cleared when camera stopped!")
+        
         self.camera_canvas.config(image='', 
                                  text="📷 Camera stopped\n\nClick 'Start Auto Check-in/out' to resume")
-        self.mode_badge.config(text="⏸️ Idle", 
+        self.mode_badge.config(text="Idle", 
                               bg=self.colors['bg_card_light'],
                               fg=self.colors['text_secondary'])
         
@@ -1187,7 +1134,7 @@ class FaceAttendanceGUI:
         inst_frame = tk.Frame(main_frame, bg=self.colors['bg_card'])
         inst_frame.pack(fill=tk.X, pady=(0, 15))
         
-        instructions_text = ("✓ Good lighting  •  ✓ Face camera directly  •  ✓ Remove glasses/mask  •  ✓ Stay still when capturing\n"
+        instructions_text = (" Good lighting  •   Face camera directly  •   Remove glasses/mask  •   Stay still when capturing\n"
                             "Press SPACE to capture, ESC to cancel")
         
         tk.Label(inst_frame, text=instructions_text, font=("Segoe UI", 9),
@@ -1240,7 +1187,7 @@ class FaceAttendanceGUI:
                 
                 # Quality check
                 quality_ok = True
-                quality_msg = "✅ Face Quality: OK"
+                quality_msg = " Face Quality: OK"
                 
                 if len(processed_faces) > 0:
                     face = processed_faces[0]
@@ -1248,19 +1195,19 @@ class FaceAttendanceGUI:
                         h, w = face.shape[:2]
                         if h < 100 or w < 100:
                             quality_ok = False
-                            quality_msg = "⚠️ Face too small! Move closer"
+                            quality_msg = " Face too small! Move closer"
                         elif h > 400 or w > 400:
                             quality_ok = False
-                            quality_msg = "⚠️ Face too large! Move back"
+                            quality_msg = " Face too large! Move back"
                         
                         gray = cv2.cvtColor(face, cv2.COLOR_BGR2GRAY)
                         brightness = np.mean(gray)
                         if brightness < 60:
                             quality_ok = False
-                            quality_msg = "⚠️ Too dark! Need more light"
+                            quality_msg = " Too dark! Need more light"
                         elif brightness > 200:
                             quality_ok = False
-                            quality_msg = "⚠️ Too bright! Reduce light"
+                            quality_msg = " Too bright! Reduce light"
                 
                 # Draw modern UI
                 h_frame, w_frame = frame.shape[:2]
@@ -1281,7 +1228,7 @@ class FaceAttendanceGUI:
                     cv2.putText(frame, quality_msg, (20, h_frame - 20), 
                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
                 else:
-                    cv2.putText(frame, "❌ No Face Detected", (20, h_frame - 20), 
+                    cv2.putText(frame, " No Face Detected", (20, h_frame - 20), 
                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (239, 68, 68), 2)
                 
                 # Display
@@ -1305,16 +1252,16 @@ class FaceAttendanceGUI:
                 return
             
             if not hasattr(camera_label, 'current_faces') or len(camera_label.current_faces) == 0:
-                progress_var.set("❌ No face detected! Try again")
+                progress_var.set(" No face detected! Try again")
                 progress_frame.config(bg=self.colors['accent_red'])
                 return
             
             if not camera_label.quality_ok:
-                progress_var.set("⚠️ Poor quality! Adjust and try again")
+                progress_var.set(" Poor quality! Adjust and try again")
                 progress_frame.config(bg=self.colors['accent_orange'])
                 return
             
-            progress_var.set(f"⏳ Capturing photo {capture_count[0] + 1}...")
+            progress_var.set(f" Capturing photo {capture_count[0] + 1}...")
             progress_frame.config(bg=self.colors['accent_cyan'])
             reg_dialog.update()
             
@@ -1323,7 +1270,7 @@ class FaceAttendanceGUI:
                 face_vector = self.ai_processor.encode_vector_to_base64(embedding)
                 face_vectors.append(face_vector)
                 capture_count[0] += 1
-                progress_var.set(f"✅ Photo {capture_count[0]}/{total_photos} captured!")
+                progress_var.set(f" Photo {capture_count[0]}/{total_photos} captured!")
                 progress_frame.config(bg=self.colors['accent_green'])
                 self.play_beep_success()
                 
@@ -1331,7 +1278,7 @@ class FaceAttendanceGUI:
                     camera_active[0] = False
                     save_registration()
             else:
-                progress_var.set("❌ Failed to process face! Try again")
+                progress_var.set(" Failed to process face! Try again")
                 progress_frame.config(bg=self.colors['accent_red'])
         
         def save_registration():
@@ -1342,14 +1289,14 @@ class FaceAttendanceGUI:
             if len(face_vectors) > 0:
                 if self.api_client.register_face_vector(emp_code, face_vectors[0]):
                     messagebox.showinfo("Success", 
-                                      f"✅ Employee {emp_code} registered successfully!\nTotal photos: {len(face_vectors)}")
+                                      f" Employee {emp_code} registered successfully!\nTotal photos: {len(face_vectors)}")
                     reg_dialog.destroy()
                 else:
-                    messagebox.showerror("Error", "❌ Failed to register face")
+                    messagebox.showerror("Error", " Failed to register face")
                     camera_active[0] = False
                     reg_dialog.destroy()
             else:
-                messagebox.showerror("Error", "❌ No photos captured")
+                messagebox.showerror("Error", " No photos captured")
                 reg_dialog.destroy()
         
         def on_key(event):
@@ -1370,7 +1317,7 @@ class FaceAttendanceGUI:
             messagebox.showwarning("Access Denied", "Admin login required!")
             return
             
-        dialog, content = self.create_modern_dialog("⏰ Set Shift Time", "400x320", self.colors['accent_purple'])
+        dialog, content = self.create_modern_dialog(" Set Shift Time", "400x320", self.colors['accent_purple'])
         
         start_entry = self.create_input_field(content, "Start Time (HH:MM)")
         start_entry.focus()
@@ -1385,10 +1332,10 @@ class FaceAttendanceGUI:
                 return
             
             if self.api_client.set_shift_time(start, end):
-                messagebox.showinfo("Success", "✅ Shift time updated!", parent=dialog)
+                messagebox.showinfo("Success", " Shift time updated!", parent=dialog)
                 dialog.destroy()
             else:
-                messagebox.showerror("Error", "❌ Failed to update", parent=dialog)
+                messagebox.showerror("Error", " Failed to update", parent=dialog)
                 
         self.create_dialog_buttons(content, "Set", do_set, self.colors['accent_purple'], dialog.destroy)
         
@@ -1405,7 +1352,7 @@ class FaceAttendanceGUI:
         dialog.transient(self.root)
         dialog.grab_set()
         
-        title = tk.Label(dialog, text="📅 SET ATTENDANCE (SINGLE)", 
+        title = tk.Label(dialog, text=" SET ATTENDANCE (SINGLE)", 
                         font=("Segoe UI", 16, "bold"),
                         bg=self.colors['bg_dark'], fg=self.colors['text_primary'])
         title.pack(pady=20)
@@ -1492,7 +1439,7 @@ class FaceAttendanceGUI:
             
             if result:
                 messagebox.showinfo("Success", 
-                                f"✅ Attendance set successfully!\n"
+                                f" Attendance set successfully!\n"
                                 f"Employee: {emp_code}\n"
                                 f"Status: {result.get('status')}\n"
                                 f"Check-in: {result.get('checkInTime')}\n"
@@ -1501,7 +1448,7 @@ class FaceAttendanceGUI:
             else:
                 messagebox.showerror("Error", "Failed to set attendance")
         
-        # ✅ Enter key bindings
+        #  Enter key bindings
         emp_code_entry.bind('<Return>', lambda e: date_entry.focus())
         date_entry.bind('<Return>', lambda e: checkin_entry.focus())
         checkin_entry.bind('<Return>', lambda e: checkout_entry.focus())
@@ -1512,7 +1459,7 @@ class FaceAttendanceGUI:
         btn_frame = tk.Frame(dialog, bg=self.colors['bg_dark'])
         btn_frame.pack(pady=20)
         
-        set_btn = tk.Button(btn_frame, text="📅 Set Attendance", command=do_set,
+        set_btn = tk.Button(btn_frame, text=" Set Attendance", command=do_set,
                         bg=self.colors['accent_purple'], fg="white",
                         font=("Segoe UI", 12, "bold"), padx=20, pady=8)
         set_btn.pack(side='left', padx=5)
@@ -1530,7 +1477,7 @@ class FaceAttendanceGUI:
             messagebox.showwarning("Access Denied", "Admin login required!")
             return
         
-        dialog, content = self.create_modern_dialog("📊 Set Attendance (Bulk)", "450x380", self.colors['accent_pink'])
+        dialog, content = self.create_modern_dialog(" Set Attendance (Bulk)", "450x380", self.colors['accent_pink'])
         
         date_entry = self.create_input_field(content, "Date (YYYY-MM-DD)")
         date_entry.insert(0, str(date.today()))
@@ -1549,10 +1496,10 @@ class FaceAttendanceGUI:
             if response:
                 total = response.get('totalEmployees', 0)
                 updated = response.get('successCount', 0)
-                messagebox.showinfo("Success", f"✅ Updated {updated}/{total} employees!", parent=dialog)
+                messagebox.showinfo("Success", f" Updated {updated}/{total} employees!", parent=dialog)
                 dialog.destroy()
             else:
-                messagebox.showerror("Error", "❌ Failed to update", parent=dialog)
+                messagebox.showerror("Error", " Failed to update", parent=dialog)
         
         self.create_dialog_buttons(content, "Set All", do_set, self.colors['accent_pink'], dialog.destroy)
         
@@ -1565,9 +1512,9 @@ class FaceAttendanceGUI:
         emp_code = simpledialog.askstring("Reset Single", "Enter Employee Code to reset:")
         if emp_code:
             if self.api_client.reset_single_employee(emp_code):
-                messagebox.showinfo("Success", f"✅ Reset attendance for {emp_code}!")
+                messagebox.showinfo("Success", f" Reset attendance for {emp_code}!")
             else:
-                messagebox.showerror("Error", "❌ Failed to reset")
+                messagebox.showerror("Error", " Failed to reset")
                 
     def reset_all(self):
         """Reset all employees attendance for today"""
@@ -1579,9 +1526,9 @@ class FaceAttendanceGUI:
         
         if confirm:
             if self.api_client.reset_all_today():
-                messagebox.showinfo("Success", "✅ All attendance reset for today!")
+                messagebox.showinfo("Success", " All attendance reset for today!")
             else:
-                messagebox.showerror("Error", "❌ Failed to reset")
+                messagebox.showerror("Error", " Failed to reset")
         
     def request_leave(self):
         """Request leave"""
@@ -1589,7 +1536,7 @@ class FaceAttendanceGUI:
             messagebox.showwarning("Not Logged In", "Employee login required!")
             return
         
-        dialog, content = self.create_modern_dialog("📋 Request Leave", "500x450", self.colors['accent_orange'])
+        dialog, content = self.create_modern_dialog(" Request Leave", "500x450", self.colors['accent_orange'])
         
         # Leave type
         tk.Label(content, text="Leave Type", font=("Segoe UI", 10),
@@ -1623,10 +1570,10 @@ class FaceAttendanceGUI:
             result = self.api_client.request_leave(leave_date, leave_type, reason)
             
             if result:
-                messagebox.showinfo("Success", "✅ Leave request submitted!", parent=dialog)
+                messagebox.showinfo("Success", " Leave request submitted!", parent=dialog)
                 dialog.destroy()
             else:
-                messagebox.showerror("Error", "❌ Failed to submit", parent=dialog)
+                messagebox.showerror("Error", " Failed to submit", parent=dialog)
         
         self.create_dialog_buttons(content, "Submit", do_request, self.colors['accent_orange'], dialog.destroy)
         
@@ -1725,10 +1672,10 @@ class FaceAttendanceGUI:
             note = simpledialog.askstring("Admin Note", "Admin note (optional):")
             
             if self.api_client.approve_leave(leave_id, note):
-                messagebox.showinfo("Success", f"✅ Leave {leave_id} approved!")
+                messagebox.showinfo("Success", f" Leave {leave_id} approved!")
                 self.view_pending_leaves(parent)
             else:
-                messagebox.showerror("Error", "❌ Failed to approve leave")
+                messagebox.showerror("Error", " Failed to approve leave")
     
     def reject_leave_dialog(self, parent):
         """Reject leave dialog"""
@@ -1737,10 +1684,10 @@ class FaceAttendanceGUI:
             reason = simpledialog.askstring("Rejection Reason", "Reason (optional):")
             
             if self.api_client.reject_leave(leave_id, reason):
-                messagebox.showinfo("Success", f"✅ Leave {leave_id} rejected!")
+                messagebox.showinfo("Success", f" Leave {leave_id} rejected!")
                 self.view_pending_leaves(parent)
             else:
-                messagebox.showerror("Error", "❌ Failed to reject leave")
+                messagebox.showerror("Error", " Failed to reject leave")
     
     def view_employee_leaves(self, parent):
         """View employee leaves"""
@@ -1816,7 +1763,7 @@ class FaceAttendanceGUI:
         dialog.grab_set()
         
         # Title
-        title = tk.Label(dialog, text="🔑 ADMIN - RESET PASSWORD", 
+        title = tk.Label(dialog, text=" ADMIN - RESET PASSWORD", 
                         font=("Segoe UI", 16, "bold"),
                         bg=self.colors['bg_dark'], fg=self.colors['text_primary'])
         title.pack(pady=20)
@@ -1841,7 +1788,7 @@ class FaceAttendanceGUI:
         confirm_pwd_entry.pack(pady=(5, 15), fill='x')
         
         # Info
-        info_label = tk.Label(form_frame, text="⚠️ Admin can reset any employee password",
+        info_label = tk.Label(form_frame, text=" Admin can reset any employee password",
                              font=("Segoe UI", 9, "italic"),
                              bg=self.colors['bg_dark'], fg=self.colors['accent_orange'])
         info_label.pack(pady=(0, 10))
@@ -1879,7 +1826,7 @@ class FaceAttendanceGUI:
         btn_frame = tk.Frame(dialog, bg=self.colors['bg_dark'])
         btn_frame.pack(pady=20)
         
-        reset_btn = tk.Button(btn_frame, text="🔑 Reset Password", command=do_reset,
+        reset_btn = tk.Button(btn_frame, text=" Reset Password", command=do_reset,
                              bg=self.colors['accent_red'], fg="white",
                              font=("Segoe UI", 12, "bold"), padx=20, pady=8)
         reset_btn.pack(side='left', padx=5)
@@ -1897,7 +1844,7 @@ class FaceAttendanceGUI:
             return False
         return True
     
-    def admin_change_password(self):  # ✅ SỬA: Về đúng level với check_admin_login
+    def admin_change_password(self):  #  SỬA: Về đúng level với check_admin_login
         """Admin: Change employee password with Enter key support"""
         if not self.check_admin_login():
             return
@@ -1910,7 +1857,7 @@ class FaceAttendanceGUI:
         dialog.transient(self.root)
         dialog.grab_set()
         
-        title = tk.Label(dialog, text="🔐 ADMIN - CHANGE PASSWORD", 
+        title = tk.Label(dialog, text=" ADMIN - CHANGE PASSWORD", 
                         font=("Segoe UI", 16, "bold"),
                         bg=self.colors['bg_dark'], fg=self.colors['text_primary'])
         title.pack(pady=20)
@@ -1981,7 +1928,7 @@ class FaceAttendanceGUI:
         btn_frame = tk.Frame(dialog, bg=self.colors['bg_dark'])
         btn_frame.pack(pady=20)
         
-        change_btn = tk.Button(btn_frame, text="🔐 Change Password", command=do_change,
+        change_btn = tk.Button(btn_frame, text=" Change Password", command=do_change,
                             bg=self.colors['accent_purple'], fg="white",
                             font=("Segoe UI", 12, "bold"), padx=20, pady=8)
         change_btn.pack(side='left', padx=5)
@@ -2028,7 +1975,7 @@ class FaceAttendanceGUI:
         dialog.transient(self.root)
         dialog.grab_set()
         
-        title = tk.Label(dialog, text="🔐 CHANGE MY PASSWORD", 
+        title = tk.Label(dialog, text=" CHANGE MY PASSWORD", 
                         font=("Segoe UI", 16, "bold"),
                         bg=self.colors['bg_dark'], fg=self.colors['text_primary'])
         title.pack(pady=20)
@@ -2095,7 +2042,7 @@ class FaceAttendanceGUI:
         btn_frame = tk.Frame(dialog, bg=self.colors['bg_dark'])
         btn_frame.pack(pady=20)
         
-        change_btn = tk.Button(btn_frame, text="🔐 Change Password", command=do_change,
+        change_btn = tk.Button(btn_frame, text=" Change Password", command=do_change,
                               bg=self.colors['accent_blue'], fg="white",
                               font=("Segoe UI", 12, "bold"), padx=20, pady=8)
         change_btn.pack(side='left', padx=5)

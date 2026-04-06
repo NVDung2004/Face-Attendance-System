@@ -16,7 +16,7 @@ class PayrollAPI(BaseAPIClient):
     def get_my_salary(self, month: Optional[int] = None, year: Optional[int] = None) -> Optional[Dict[str, Any]]:
         """Employee/Admin: Get my salary"""
         
-        # ✅ TRY BOTH ENDPOINTS
+        #  TRY BOTH ENDPOINTS
         urls = [
             f"{self.BASE_URL}/payroll/my-salary",      # Option 1
             f"{self.BASE_URL}/salary/employee/my-salary"  # Option 2
@@ -39,10 +39,10 @@ class PayrollAPI(BaseAPIClient):
                 response.raise_for_status()
                 
                 data = response.json()
-                print(f"✓ Salary retrieved from {url}")
+                print(f" Salary retrieved from {url}")
                 print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
                 
-                # ✅ SAFE FORMAT
+                #  SAFE FORMAT
                 try:
                     base = data.get('baseSalary')
                     net = data.get('netSalary')
@@ -59,13 +59,13 @@ class PayrollAPI(BaseAPIClient):
                     continue
                 else:
                     error_msg = self._handle_error(e)
-                    print(f"✗ Error: {error_msg}")
+                    print(f" Error: {error_msg}")
                     return None
             except Exception as e:
-                print(f"✗ Error: {e}")
+                print(f" Error: {e}")
                 continue
         
-        print("✗ All endpoints failed")
+        print(" All endpoints failed")
         return None
     
     # ============ ADMIN PAYROLL MANAGEMENT ============
@@ -94,10 +94,10 @@ class PayrollAPI(BaseAPIClient):
             
             data = response.json()
             
-            print(f"✓ Salary retrieved:")
+            print(f" Salary retrieved:")
             print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
             
-            # ✅ SAFE FORMAT
+            #  SAFE FORMAT
             try:
                 total = data.get('totalSalary')
                 total_str = f"{float(total):,.0f}" if total is not None else "N/A"
@@ -109,11 +109,11 @@ class PayrollAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ HTTP Error: {error_msg}")
+            print(f" HTTP Error: {error_msg}")
             print(f"   Response: {e.response.text if hasattr(e, 'response') else 'N/A'}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             import traceback
             traceback.print_exc()
             return None
@@ -154,18 +154,18 @@ class PayrollAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Found {len(data)} payroll records")
+            print(f" Found {len(data)} payroll records")
             
-            # ✅ FIX: KHÔNG FORMAT Ở ĐÂY - CHỈ PRINT SUMMARY
+            #  FIX: KHÔNG FORMAT Ở ĐÂY - CHỈ PRINT SUMMARY
             if data:
-                print(f"📊 Sample record keys: {list(data[0].keys())}")
+                print(f" Sample record keys: {list(data[0].keys())}")
                 
                 # Safe print first 5
                 for i, record in enumerate(data[:5]):
                     emp_code = record.get('employeeCode', 'N/A')
                     full_name = record.get('fullName', 'N/A')
                     
-                    # ✅ SAFE FORMAT
+                    #  SAFE FORMAT
                     try:
                         net = record.get('netSalary')
                         net_str = f"{float(net):,.0f}" if net is not None else "N/A"
@@ -181,10 +181,10 @@ class PayrollAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return []
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             import traceback
             traceback.print_exc()
             return []
@@ -230,9 +230,9 @@ class PayrollAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Payroll adjusted successfully")
+            print(f" Payroll adjusted successfully")
             
-            # ✅ SAFE FORMAT
+            #  SAFE FORMAT
             try:
                 total = data.get('totalSalary') or data.get('netSalary')
                 total_str = f"{float(total):,.0f}" if total is not None else "N/A"
@@ -243,7 +243,7 @@ class PayrollAPI(BaseAPIClient):
             return data
             
         except requests.exceptions.HTTPError as e:
-            print(f"❌ HTTP Error {e.response.status_code}:")
+            print(f" HTTP Error {e.response.status_code}:")
             print(f"   Response: {e.response.text}")
             
             try:
@@ -252,10 +252,10 @@ class PayrollAPI(BaseAPIClient):
             except:
                 error_msg = e.response.text or str(e)
             
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             import traceback
             traceback.print_exc()
             return None
@@ -295,7 +295,7 @@ class PayrollAPI(BaseAPIClient):
             response.raise_for_status()
             
             data = response.json()
-            print(f"✓ Payroll calculated successfully")
+            print(f" Payroll calculated successfully")
             print(f"  Employee: {data.get('employeeCode')} - {data.get('fullName')}")
             print(f"  Base Salary: {data.get('baseSalary'):,} VND")
             print(f"  Bonus: {data.get('bonus', 0):,} VND")
@@ -306,10 +306,10 @@ class PayrollAPI(BaseAPIClient):
             
         except requests.exceptions.HTTPError as e:
             error_msg = self._handle_error(e)
-            print(f"✗ Error: {error_msg}")
+            print(f" Error: {error_msg}")
             return None
         except Exception as e:
-            print(f"✗ Error: {e}")
+            print(f" Error: {e}")
             return None
     
     # ============ HEALTH CHECK ============
@@ -331,9 +331,9 @@ class PayrollAPI(BaseAPIClient):
             response = requests.get(url, timeout=5)
             response.raise_for_status()
             
-            print(f"✓ Payroll service is running: {response.text}")
+            print(f" Payroll service is running: {response.text}")
             return True
             
         except Exception as e:
-            print(f"✗ Payroll service error: {e}")
+            print(f" Payroll service error: {e}")
             return False
